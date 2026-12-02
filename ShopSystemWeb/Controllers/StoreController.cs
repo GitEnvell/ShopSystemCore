@@ -47,7 +47,7 @@ namespace ShopSystemWeb.Controllers
             return Ok(_context.Manufacturers.ToList());
         }
 
-        // 4. Оформить продажу (списывает товар со склада)
+        // 4. Оформить продажу (списывает товар со склада и сохраняет в БД)
         [HttpPost("make-sale")]
         public IActionResult MakeSale([FromQuery] int productId, [FromQuery] int quantity)
         {
@@ -57,18 +57,22 @@ namespace ShopSystemWeb.Controllers
 
             try
             {
-                var seller = _context.Users.OfType<Seller>().FirstOrDefault();
-                if (seller == null)
-                    return BadRequest("Продавец не найден. Добавьте пользователя с ролью Seller.");
+                var sellerUser = _context.Users.FirstOrDefault(u => u.Role == "Seller");
+                if (sellerUser == null)
+                    return BadRequest("Продавец не найден");
 
-                var sale = new Sale(seller);
-                sale.AddItem(new SaleItem(product, quantity));
-                sale.CompleteSale(); // Списывает остаток у product
+                var sale = new Sale(sellerUser.FullName);
+                var saleItem = new SaleItem(productId, quantity, product.Price);
+                sale.AddItem(saleItem);
+
+                // Вызываем CompleteSale с списком товаров для проверки
+                var allProducts = _context.Products.ToList();
+                sale.CompleteSale(allProducts);
 
                 _context.Sales.Add(sale);
                 _context.SaveChanges();
 
-                return Ok($"Продажа оформлена! Сумма: {sale.GetTotalAmount()} руб. Остаток: {product.StockQuantity}");
+                return Ok($"Продажа оформлена! Сумма: {sale.TotalAmount} руб. Остаток: {product.StockQuantity} шт.");
             }
             catch (Exception ex)
             {
@@ -103,7 +107,7 @@ namespace ShopSystemWeb.Controllers
         [HttpGet("find-product")]
         public IActionResult FindProduct([FromQuery] string name)
         {
-            var found = _context.Products
+            var found = _context.Products.ToList()
                 .Where(p => p.Name.ToLower().Contains(name.ToLower()))
                 .ToList();
 
@@ -127,14 +131,17 @@ namespace ShopSystemWeb.Controllers
                 if (manufacturer == null)
                     return BadRequest("Сначала добавьте производителя");
 
-                var supply = new Supply(manufacturer);
-                supply.AddItem(new SupplyItem(product, quantity, product.Price / 2));
-                supply.AcceptSupply(); // Увеличивает StockQuantity
+                var supply = new Supply(manufacturer.Id, manufacturer.Name);
+                var supplyItem = new SupplyItem(productId, quantity, product.Price / 2);
+                supply.AddItem(supplyItem);
+
+                var allProducts = _context.Products.ToList();
+                supply.AcceptSupply(allProducts);
 
                 _context.Supplies.Add(supply);
                 _context.SaveChanges();
 
-                return Ok($"Поставка принята! Новый остаток: {product.StockQuantity}");
+                return Ok($"Поставка принята! Новый остаток '{product.Name}': {product.StockQuantity} шт.");
             }
             catch (Exception ex)
             {
@@ -229,6 +236,20 @@ namespace ShopSystemWeb.Controllers
 
             _context.SaveChanges();
             return Ok($"Статус акта №{actNumber}: {(confirm ? "Подтверждён" : "Отклонён")}");
+        }
+        // 15. Авторизация пользователя
+        [HttpPost("login")]
+        public IActionResult Login([FromQuery] string login, [FromQuery] string password)
+        {
+            var user = _context.Users.FirstOrDefault(u => u.Login == login);
+            if (user == null)
+                return NotFound("Пользователь не найден");
+
+            // Для курсовой пароль совпадает с логином
+            if (user.Login != password)
+                return BadRequest("Неверный пароль");
+
+            return Ok(new { login = user.Login, fullName = user.FullName, role = user.Role });
         }
     }
 }

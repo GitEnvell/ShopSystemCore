@@ -1,0 +1,414 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Акты — Магазин продуктов</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: #f4f5f7;
+            color: #333;
+            min-height: 100vh;
+        }
+
+        .app-header {
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            padding: 0 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+        }
+
+            .app-header .logo {
+                font-size: 20px;
+                font-weight: 700;
+                color: #333;
+            }
+
+            .app-header nav {
+                display: flex;
+                gap: 5px;
+            }
+
+                .app-header nav a {
+                    text-decoration: none;
+                    color: #555;
+                    font-size: 14px;
+                    padding: 8px 14px;
+                    border-radius: 8px;
+                    transition: background 0.2s;
+                }
+
+                    .app-header nav a:hover {
+                        background: #f0f0f5;
+                    }
+
+                    .app-header nav a.active {
+                        background: #eceafc;
+                        color: #667eea;
+                        font-weight: 600;
+                    }
+
+        .header-user {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .btn-logout {
+            background: #fff;
+            border: 1px solid #ddd;
+            color: #c0392b;
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+            .btn-logout:hover {
+                background: #c0392b;
+                color: #fff;
+            }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 40px 30px;
+        }
+
+        .page-title {
+            font-size: 26px;
+            margin-bottom: 6px;
+        }
+
+        .panel {
+            background: #fff;
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+            margin-bottom: 24px;
+        }
+
+            .panel h2 {
+                font-size: 18px;
+                margin-bottom: 16px;
+            }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+            .form-row input {
+                flex: 1;
+                min-width: 140px;
+                padding: 10px 12px;
+                border: 2px solid #e0e0e0;
+                border-radius: 8px;
+                font-size: 14px;
+            }
+
+                .form-row input:focus {
+                    outline: none;
+                    border-color: #667eea;
+                }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+            .btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 8px 16px rgba(102,126,234,0.35);
+            }
+
+            .btn.success {
+                background: #27ae60;
+            }
+
+            .btn.danger {
+                background: #e74c3c;
+            }
+
+        .result-box {
+            background: #f0f9ff;
+            border-left: 4px solid #667eea;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 16px;
+            font-size: 14px;
+            display: none;
+        }
+
+            .result-box.show {
+                display: block;
+            }
+
+            .result-box.error {
+                background: #fee;
+                border-left-color: #c0392b;
+                color: #c33;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
+
+        th {
+            color: #888;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+            .badge.pending {
+                background: #fff3cd;
+                color: #856404;
+            }
+
+            .badge.confirmed {
+                background: #d4f5dd;
+                color: #27ae60;
+            }
+
+            .badge.rejected {
+                background: #fde3e3;
+                color: #c0392b;
+            }
+
+        .actions-cell {
+            display: flex;
+            gap: 6px;
+        }
+
+            .actions-cell .btn {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+
+
+            body {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .container {
+                flex: 1 0 auto;
+            }
+
+            .app-footer {
+                flex-shrink: 0;
+                background: #fff;
+                border-top: 1px solid #eee;
+                padding: 16px 30px;
+                text-align: center;
+                color: #999;
+                font-size: 13px;
+            }
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <div class="logo">🏪 Магазин продуктов</div>
+        <nav id="nav-menu"></nav>
+        <div class="header-user">
+            <span id="user-info"></span>
+            <button class="btn-logout" onclick="logout()">Выйти</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <h1 class="page-title">📄 Акты расхождений</h1>
+
+        <div class="panel">
+            <h2>Создать новый акт</h2>
+            <div class="form-row">
+                <input type="text" id="actNumber" placeholder="Номер акта (например, АР-001)">
+                <input type="text" id="reason" placeholder="Причина расхождения">
+                <button class="btn" onclick="createAct()">Создать акт</button>
+            </div>
+            <div id="actResult" class="result-box"></div>
+        </div>
+
+        <div class="panel">
+            <h2>Список актов</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Номер</th>
+                        <th>Причина</th>
+                        <th>Дата создания</th>
+                        <th>Статус</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody id="actsTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api/Store';
+        const user = JSON.parse(localStorage.getItem('user'));
+
+        if (!user) {
+            window.location.href = '/login.html';
+        }
+
+        // Меню для менеджера
+        const menuItems = [
+            { url: '/dashboard.html', label: 'Главная' },
+            { url: '/stock.html', label: 'Склад' },
+            { url: '/sales.html', label: 'Продажи' },
+            { url: '/supplies.html', label: 'Поставки' },
+            { url: '/acts.html', label: 'Акты' },
+            { url: '/reports.html', label: 'Отчёты' }
+        ];
+
+        document.getElementById('nav-menu').innerHTML = menuItems
+            .map(item => `<a href="${item.url}" class="${item.url === '/acts.html' ? 'active' : ''}">${item.label}</a>`)
+            .join('');
+
+        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(Менеджер)</b>`;
+
+        // Создать акт
+        async function createAct() {
+            const actNumber = document.getElementById('actNumber').value;
+            const reason = document.getElementById('reason').value;
+            const resultBox = document.getElementById('actResult');
+
+            if (!actNumber || !reason) {
+                resultBox.textContent = 'Заполните номер акта и причину';
+                resultBox.className = 'result-box error show';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/create-discrepancy-act?actNumber=${encodeURIComponent(actNumber)}&reason=${encodeURIComponent(reason)}`, {
+                    method: 'POST'
+                });
+
+                const text = await response.text();
+
+                if (response.ok) {
+                    resultBox.textContent = text;
+                    resultBox.className = 'result-box show';
+                    document.getElementById('actNumber').value = '';
+                    document.getElementById('reason').value = '';
+                    loadActs(); // Обновляем список
+                } else {
+                    resultBox.textContent = text;
+                    resultBox.className = 'result-box error show';
+                }
+            } catch (error) {
+                resultBox.textContent = 'Ошибка: ' + error.message;
+                resultBox.className = 'result-box error show';
+            }
+        }
+
+        // Изменить статус акта
+        async function changeActStatus(actNumber, confirm) {
+            try {
+                const response = await fetch(`${API_URL}/change-act-status?actNumber=${encodeURIComponent(actNumber)}&confirm=${confirm}`, {
+                    method: 'PUT'
+                });
+
+                if (response.ok) {
+                    loadActs(); // Обновляем список
+                } else {
+                    const text = await response.text();
+                    alert('Ошибка: ' + text);
+                }
+            } catch (error) {
+                alert('Ошибка: ' + error.message);
+            }
+        }
+
+        // Загрузить список актов
+        async function loadActs() {
+            try {
+                const response = await fetch(`${API_URL}/get-acts`);
+                const acts = await response.json();
+
+                const tbody = document.getElementById('actsTableBody');
+                tbody.innerHTML = '';
+
+                if (acts.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888;">Акты не найдены</td></tr>';
+                    return;
+                }
+
+                acts.forEach(act => {
+                    let statusBadge;
+                    if (act.isConfirmed === true) {
+                        statusBadge = '<span class="badge confirmed">Подтверждён</span>';
+                    } else if (act.isConfirmed === false) {
+                        statusBadge = '<span class="badge rejected">Отклонён</span>';
+                    } else {
+                        statusBadge = '<span class="badge pending">Ожидает</span>';
+                    }
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                            <td><b>${act.actNumber}</b></td>
+                            <td>${act.reason}</td>
+                            <td>${new Date(act.creationDate).toLocaleString('ru-RU')}</td>
+                            <td>${statusBadge}</td>
+                            <td class="actions-cell">
+                                <button class="btn success" onclick="changeActStatus('${act.actNumber}', true)">Подтвердить</button>
+                                <button class="btn danger" onclick="changeActStatus('${act.actNumber}', false)">Отклонить</button>
+                            </td>
+                        `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки актов:', error);
+            }
+        }
+
+        // Загружаем акты при открытии страницы
+        loadActs();
+
+        function logout() {
+            localStorage.removeItem('user');
+            window.location.href = '/login.html';
+        }
+    </script>
+    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
+</body>
+</html>

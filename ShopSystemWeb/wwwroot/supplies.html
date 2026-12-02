@@ -1,0 +1,307 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Поставки — Магазин продуктов</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: #f4f5f7;
+            color: #333;
+            min-height: 100vh;
+        }
+
+        .app-header {
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            padding: 0 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+        }
+
+            .app-header .logo {
+                font-size: 20px;
+                font-weight: 700;
+                color: #333;
+            }
+
+            .app-header nav {
+                display: flex;
+                gap: 5px;
+            }
+
+                .app-header nav a {
+                    text-decoration: none;
+                    color: #555;
+                    font-size: 14px;
+                    padding: 8px 14px;
+                    border-radius: 8px;
+                    transition: background 0.2s;
+                }
+
+                    .app-header nav a:hover {
+                        background: #f0f0f5;
+                    }
+
+                    .app-header nav a.active {
+                        background: #eceafc;
+                        color: #667eea;
+                        font-weight: 600;
+                    }
+
+        .header-user {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .btn-logout {
+            background: #fff;
+            border: 1px solid #ddd;
+            color: #c0392b;
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+            .btn-logout:hover {
+                background: #c0392b;
+                color: #fff;
+            }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 40px 30px;
+        }
+
+        .page-title {
+            font-size: 26px;
+            margin-bottom: 6px;
+        }
+
+        .panel {
+            background: #fff;
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+            margin-bottom: 24px;
+        }
+
+            .panel h2 {
+                font-size: 18px;
+                margin-bottom: 16px;
+            }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+            .form-row input, .form-row select {
+                flex: 1;
+                min-width: 140px;
+                padding: 10px 12px;
+                border: 2px solid #e0e0e0;
+                border-radius: 8px;
+                font-size: 14px;
+            }
+
+                .form-row input:focus {
+                    outline: none;
+                    border-color: #667eea;
+                }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+            .btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 8px 16px rgba(102,126,234,0.35);
+            }
+
+        .result-box {
+            background: #f0f9ff;
+            border-left: 4px solid #667eea;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 16px;
+            font-size: 14px;
+            display: none;
+        }
+
+            .result-box.show {
+                display: block;
+            }
+
+            .result-box.error {
+                background: #fee;
+                border-left-color: #c0392b;
+                color: #c33;
+            }
+
+
+
+            body {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .container {
+                flex: 1 0 auto;
+            }
+
+            .app-footer {
+                flex-shrink: 0;
+                background: #fff;
+                border-top: 1px solid #eee;
+                padding: 16px 30px;
+                text-align: center;
+                color: #999;
+                font-size: 13px;
+            }
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <div class="logo">🏪 Магазин продуктов</div>
+        <nav id="nav-menu"></nav>
+        <div class="header-user">
+            <span id="user-info"></span>
+            <button class="btn-logout" onclick="logout()">Выйти</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <h1 class="page-title">🚚 Приёмка поставки</h1>
+
+        <div class="panel">
+            <h2>Новая поставка</h2>
+            <div class="form-row">
+                <select id="productId">
+                    <option value="">Выберите товар</option>
+                </select>
+                <input type="number" id="quantity" placeholder="Количество" min="1">
+                <button class="btn" onclick="addSupply()">Принять поставку</button>
+            </div>
+            <div id="supplyResult" class="result-box"></div>
+        </div>
+
+        <div class="panel">
+            <h2>Информация</h2>
+            <p style="color: #666; font-size: 14px;">
+                При приёмке поставки товар автоматически добавляется на склад.
+                Закупочная цена рассчитывается как 50% от розничной цены.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api/Store';
+        const user = JSON.parse(localStorage.getItem('user'));
+
+        if (!user) {
+            window.location.href = '/login.html';
+        }
+
+        // Меню только для менеджера
+        const menuItems = [
+            { url: '/dashboard.html', label: 'Главная' },
+            { url: '/stock.html', label: 'Склад' },
+            { url: '/sales.html', label: 'Продажи' },
+            { url: '/supplies.html', label: 'Поставки' },
+            { url: '/acts.html', label: 'Акты' },
+            { url: '/reports.html', label: 'Отчёты' }
+        ];
+
+        document.getElementById('nav-menu').innerHTML = menuItems
+            .map(item => `<a href="${item.url}" class="${item.url === '/supplies.html' ? 'active' : ''}">${item.label}</a>`)
+            .join('');
+
+        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(Менеджер)</b>`;
+
+        // Загружаем список товаров
+        async function loadProducts() {
+            try {
+                const response = await fetch(`${API_URL}/stock`);
+                const products = await response.json();
+
+                const select = document.getElementById('productId');
+                products.forEach(p => {
+                    const option = document.createElement('option');
+                    option.value = p.id;
+                    option.textContent = `${p.name} (${p.stockQuantity} шт., ${p.price} ₽)`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки товаров:', error);
+            }
+        }
+
+        // Принять поставку
+        async function addSupply() {
+            const productId = document.getElementById('productId').value;
+            const quantity = document.getElementById('quantity').value;
+            const resultBox = document.getElementById('supplyResult');
+
+            if (!productId || !quantity) {
+                resultBox.textContent = 'Выберите товар и укажите количество';
+                resultBox.className = 'result-box error show';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/add-supply?productId=${productId}&quantity=${quantity}`, {
+                    method: 'POST'
+                });
+
+                const text = await response.text();
+
+                if (response.ok) {
+                    resultBox.textContent = text;
+                    resultBox.className = 'result-box show';
+                    document.getElementById('quantity').value = '';
+                    loadProducts(); // Обновляем список товаров
+                } else {
+                    resultBox.textContent = text;
+                    resultBox.className = 'result-box error show';
+                }
+            } catch (error) {
+                resultBox.textContent = 'Ошибка: ' + error.message;
+                resultBox.className = 'result-box error show';
+            }
+        }
+
+        // Загружаем товары при открытии страницы
+        loadProducts();
+
+        function logout() {
+            localStorage.removeItem('user');
+            window.location.href = '/login.html';
+        }
+    </script>
+    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
+</body>
+</html>

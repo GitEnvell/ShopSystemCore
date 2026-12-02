@@ -1,0 +1,240 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Главная — Магазин продуктов</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: #f4f5f7;
+            color: #333;
+            min-height: 100vh;
+        }
+
+        .app-header {
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            padding: 0 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+        }
+
+            .app-header .logo {
+                font-size: 20px;
+                font-weight: 700;
+                color: #333;
+            }
+
+            .app-header nav {
+                display: flex;
+                gap: 5px;
+            }
+
+                .app-header nav a {
+                    text-decoration: none;
+                    color: #555;
+                    font-size: 14px;
+                    padding: 8px 14px;
+                    border-radius: 8px;
+                    transition: background 0.2s;
+                }
+
+                    .app-header nav a:hover {
+                        background: #f0f0f5;
+                    }
+
+                    .app-header nav a.active {
+                        background: #eceafc;
+                        color: #667eea;
+                        font-weight: 600;
+                    }
+
+        .header-user {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .btn-logout {
+            background: #fff;
+            border: 1px solid #ddd;
+            color: #c0392b;
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+            .btn-logout:hover {
+                background: #c0392b;
+                color: #fff;
+            }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 40px 30px;
+            width: 100%;
+        }
+
+        .page-title {
+            font-size: 26px;
+            margin-bottom: 6px;
+        }
+
+        .page-subtitle {
+            color: #888;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+            text-decoration: none;
+            color: inherit;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: block;
+        }
+
+            .card:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+            }
+
+            .card .card-icon {
+                width: 44px;
+                height: 44px;
+                border-radius: 10px;
+                background: #eceafc;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 22px;
+                margin-bottom: 14px;
+            }
+
+            .card h3 {
+                font-size: 16px;
+                margin-bottom: 6px;
+            }
+
+            .card p {
+                font-size: 13px;
+                color: #888;
+            }
+
+
+            body {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .container {
+                flex: 1 0 auto;
+            }
+
+            .app-footer {
+                flex-shrink: 0;
+                background: #fff;
+                border-top: 1px solid #eee;
+                padding: 16px 30px;
+                text-align: center;
+                color: #999;
+                font-size: 13px;
+            }
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <div class="logo">🏪 Магазин продуктов</div>
+        <nav id="nav-menu"></nav>
+        <div class="header-user">
+            <span id="user-info"></span>
+            <button class="btn-logout" onclick="logout()">Выйти</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <h1 class="page-title" id="greeting"></h1>
+        <p class="page-subtitle" id="greeting-sub"></p>
+        <div class="cards" id="cards"></div>
+    </div>
+
+    <script>
+        // Проверяем авторизацию
+        const userRaw = localStorage.getItem('user');
+        if (!userRaw) {
+            window.location.href = '/login.html';
+        }
+        const user = JSON.parse(userRaw);
+
+        // Меню в зависимости от роли
+        const menuItems = user.role === 'Manager'
+            ? [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/stock.html', label: 'Склад' },
+                { url: '/sales.html', label: 'Продажи' },
+                { url: '/supplies.html', label: 'Поставки' },
+                { url: '/acts.html', label: 'Акты' },
+                { url: '/reports.html', label: 'Отчёты' }
+            ]
+            : [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/sales.html', label: 'Продажи' }
+            ];
+
+        // Рисуем меню
+        document.getElementById('nav-menu').innerHTML = menuItems
+            .map(item => `<a href="${item.url}" class="${item.url === '/dashboard.html' ? 'active' : ''}">${item.label}</a>`)
+            .join('');
+
+        // Приветствие
+        document.getElementById('greeting').textContent = `Здравствуйте, ${user.fullName}!`;
+        document.getElementById('greeting-sub').textContent =
+            user.role === 'Manager' ? 'Полный доступ ко всем функциям системы' : 'Ваша роль: оформление продаж';
+        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${user.role === 'Manager' ? 'Менеджер' : 'Продавец'})</b>`;
+
+        // Карточки
+        const cards = user.role === 'Manager'
+            ? [
+                { url: '/stock.html', icon: '📦', title: 'Склад', desc: 'Управление товарами и остатками' },
+                { url: '/sales.html', icon: '🛒', title: 'Продажи', desc: 'Оформить продажу товара' },
+                { url: '/supplies.html', icon: '🚚', title: 'Поставки', desc: 'Приёмка товара от поставщика' },
+                { url: '/acts.html', icon: '📄', title: 'Акты', desc: 'Документы о расхождениях' },
+                { url: '/reports.html', icon: '📊', title: 'Отчёты', desc: 'Выручка и экспорт отчётов' }
+            ]
+            : [
+                { url: '/sales.html', icon: '🛒', title: 'Продажи', desc: 'Оформить продажу товара' }
+            ];
+
+        document.getElementById('cards').innerHTML = cards
+            .map(c => `<a class="card" href="${c.url}"><div class="card-icon">${c.icon}</div><h3>${c.title}</h3><p>${c.desc}</p></a>`)
+            .join('');
+
+        function logout() {
+            localStorage.removeItem('user');
+            window.location.href = '/login.html';
+        }
+    </script>
+    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
+</body>
+</html>

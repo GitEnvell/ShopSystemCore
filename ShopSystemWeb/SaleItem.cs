@@ -1,26 +1,25 @@
 ﻿namespace ShopSystemWeb
 {
-    // Позиция чека — одна строка в продаже (товар + количество)
+    // Позиция чека — одна строка в продаже
     public class SaleItem
     {
         public int Id { get; set; }
-        public Product Product { get; set; }
+        public int ProductId { get; set; }  // ID товара (внешний ключ)
         public int Quantity { get; set; }
-        public decimal Price { get; set; } // Цена на момент продажи
+        public decimal Price { get; set; }
+        public decimal TotalCost { get; set; } // Price * Quantity
 
         public SaleItem() { }
 
-        public SaleItem(Product product, int quantity)
+        // Конструктор с 3 аргументами (используется в контроллере и тестах)
+        public SaleItem(int productId, int quantity, decimal price)
         {
-            if (quantity <= 0)
-                throw new ArgumentException("Количество должно быть положительным");
-
-            Product = product;
+            ProductId = productId;
             Quantity = quantity;
-            Price = product.Price; // Фиксируем цену на момент продажи
+            Price = price;
+            TotalCost = price * quantity;
         }
 
-        // Рассчитать стоимость позиции
         public decimal CalculateCost()
         {
             return Price * Quantity;
