@@ -221,40 +221,66 @@
     <script>
         const API_URL = '/api/Store';
         const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) window.location.href = '/login.html';
 
-        if (!user) {
-            window.location.href = '/login.html';
+        // Проверка доступа по роли
+        const allowedRoles = {
+            'dashboard.html': ['Manager', 'WarehouseKeeper', 'Seller'],
+            'stock.html': ['Manager', 'WarehouseKeeper'],
+            'sales.html': ['Manager', 'Seller'],
+            'supplies.html': ['Manager', 'WarehouseKeeper'],
+            'acts.html': ['Manager'],
+            'reports.html': ['Manager']
+        };
+
+        const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
+        if (!allowedRoles[currentPage].includes(user.role)) {
+            alert('Доступ запрещён. У вас нет прав на эту страницу.');
+            window.location.href = '/dashboard.html';
         }
 
-        // Меню для менеджера
-        const menuItems = [
-            { url: '/dashboard.html', label: 'Главная' },
-            { url: '/stock.html', label: 'Склад' },
-            { url: '/sales.html', label: 'Продажи' },
-            { url: '/supplies.html', label: 'Поставки' },
-            { url: '/acts.html', label: 'Акты' },
-            { url: '/reports.html', label: 'Отчёты' }
-        ];
+        // Меню по роли
+        let menuItems;
+        if (user.role === 'Manager') {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/stock.html', label: 'Склад' },
+                { url: '/sales.html', label: 'Продажи' },
+                { url: '/supplies.html', label: 'Поставки' },
+                { url: '/acts.html', label: 'Акты' },
+                { url: '/reports.html', label: 'Отчёты' }
+            ];
+        } else if (user.role === 'WarehouseKeeper') {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/stock.html', label: 'Склад' },
+                { url: '/supplies.html', label: 'Поставки' }
+            ];
+        } else {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/sales.html', label: 'Продажи' }
+            ];
+        }
 
         document.getElementById('nav-menu').innerHTML = menuItems
             .map(item => `<a href="${item.url}" class="${item.url === '/reports.html' ? 'active' : ''}">${item.label}</a>`)
             .join('');
 
-        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(Менеджер)</b>`;
+        const roleLabel = user.role === 'Manager' ? 'Менеджер'
+            : user.role === 'WarehouseKeeper' ? 'Кладовщик'
+                : 'Продавец';
+        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
 
-        // Загрузить отчёт за сегодня
+        // Загрузка отчёта
         async function loadReport() {
             try {
                 const response = await fetch(`${API_URL}/report`);
                 const text = await response.text();
-
-                // Парсим текст ответа (формат: "Выручка за сегодня: X руб.")
                 const match = text.match(/Выручка за сегодня: ([\d.,]+) руб\./);
                 if (match) {
                     document.getElementById('revenueToday').textContent = `${match[1]} ₽`;
                 }
-
-                // Получаем количество продаж из экспорта
                 const exportResponse = await fetch(`${API_URL}/export-report`);
                 const exportText = await exportResponse.text();
                 const salesMatch = exportText.match(/Продаж: (\d+)/);
@@ -271,7 +297,6 @@
             try {
                 const response = await fetch(`${API_URL}/export-report`);
                 const text = await response.text();
-
                 const reportBox = document.getElementById('reportBox');
                 reportBox.textContent = text;
                 reportBox.classList.add('show');
@@ -280,7 +305,6 @@
             }
         }
 
-        // Загружаем отчёт при открытии страницы
         loadReport();
 
         function logout() {

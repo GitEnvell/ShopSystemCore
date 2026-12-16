@@ -180,52 +180,67 @@
     </div>
 
     <script>
-        // Проверяем авторизацию
-        const userRaw = localStorage.getItem('user');
-        if (!userRaw) {
-            window.location.href = '/login.html';
-        }
-        const user = JSON.parse(userRaw);
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) window.location.href = '/login.html';
 
-        // Меню в зависимости от роли
-        const menuItems = user.role === 'Manager'
-            ? [
+        // Определяем меню и карточки по роли
+        let menuItems, cards;
+
+        if (user.role === 'Manager') {
+            menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
                 { url: '/sales.html', label: 'Продажи' },
                 { url: '/supplies.html', label: 'Поставки' },
                 { url: '/acts.html', label: 'Акты' },
                 { url: '/reports.html', label: 'Отчёты' }
-            ]
-            : [
+            ];
+            cards = [
+                { url: '/stock.html', icon: '📦', title: 'Склад', desc: 'Управление товарами и остатками' },
+                { url: '/sales.html', icon: '🛒', title: 'Продажи', desc: 'Оформить продажу товара' },
+                { url: '/supplies.html', icon: '🚚', title: 'Поставки', desc: 'Приёмка товара от поставщика' },
+                { url: '/acts.html', icon: '📄', title: 'Акты', desc: 'Документы о расхождениях' },
+                { url: '/reports.html', icon: '📊', title: 'Отчёты', desc: 'Выручка и экспорт отчётов' }
+            ];
+        } else if (user.role === 'WarehouseKeeper') {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/stock.html', label: 'Склад' },
+                { url: '/supplies.html', label: 'Поставки' }
+            ];
+            cards = [
+                { url: '/stock.html', icon: '📦', title: 'Склад', desc: 'Управление товарами и остатками' },
+                { url: '/supplies.html', icon: '🚚', title: 'Поставки', desc: 'Приёмка товара от поставщика' }
+            ];
+        } else {
+            menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/sales.html', label: 'Продажи' }
             ];
+            cards = [
+                { url: '/sales.html', icon: '🛒', title: 'Продажи', desc: 'Оформить продажу товара' }
+            ];
+        }
 
         // Рисуем меню
         document.getElementById('nav-menu').innerHTML = menuItems
             .map(item => `<a href="${item.url}" class="${item.url === '/dashboard.html' ? 'active' : ''}">${item.label}</a>`)
             .join('');
 
+        // Подпись роли
+        const roleLabel = user.role === 'Manager' ? 'Менеджер'
+            : user.role === 'WarehouseKeeper' ? 'Кладовщик'
+                : 'Продавец';
+        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
+
         // Приветствие
         document.getElementById('greeting').textContent = `Здравствуйте, ${user.fullName}!`;
         document.getElementById('greeting-sub').textContent =
-            user.role === 'Manager' ? 'Полный доступ ко всем функциям системы' : 'Ваша роль: оформление продаж';
-        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${user.role === 'Manager' ? 'Менеджер' : 'Продавец'})</b>`;
+            user.role === 'Manager' ? 'Полный доступ ко всем функциям системы'
+                : user.role === 'WarehouseKeeper' ? 'Управление складом и приёмка поставок'
+                    : 'Ваша роль: оформление продаж';
 
         // Карточки
-        const cards = user.role === 'Manager'
-            ? [
-                { url: '/stock.html', icon: '📦', title: 'Склад', desc: 'Управление товарами и остатками' },
-                { url: '/sales.html', icon: '🛒', title: 'Продажи', desc: 'Оформить продажу товара' },
-                { url: '/supplies.html', icon: '🚚', title: 'Поставки', desc: 'Приёмка товара от поставщика' },
-                { url: '/acts.html', icon: '📄', title: 'Акты', desc: 'Документы о расхождениях' },
-                { url: '/reports.html', icon: '📊', title: 'Отчёты', desc: 'Выручка и экспорт отчётов' }
-            ]
-            : [
-                { url: '/sales.html', icon: '🛒', title: 'Продажи', desc: 'Оформить продажу товара' }
-            ];
-
         document.getElementById('cards').innerHTML = cards
             .map(c => `<a class="card" href="${c.url}"><div class="card-icon">${c.icon}</div><h3>${c.title}</h3><p>${c.desc}</p></a>`)
             .join('');

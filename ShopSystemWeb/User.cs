@@ -41,4 +41,18 @@
             Role = "Seller";
         }
     }
+    public class WarehouseKeeper : User
+    {
+        public string WarehouseSection { get; set; } // Секция склада
+
+        public WarehouseKeeper() { }
+
+        public WarehouseKeeper(string login, string fullName, string warehouseSection)
+        {
+            Login = login;
+            FullName = fullName;
+            WarehouseSection = warehouseSection;
+            Role = "WarehouseKeeper";
+        }
+    }
 }

@@ -291,92 +291,276 @@
     </div>
 
     <script>
-        const API = '/api/Store';
-        const user = JSON.parse(localStorage.getItem('user') || 'null');
+        const API_URL = '/api/Store';
+        const user = JSON.parse(localStorage.getItem('user'));
         if (!user) window.location.href = '/login.html';
-        if (user.role !== 'Manager') window.location.href = '/dashboard.html'; // склад только для менеджера
 
-        const MENU = [
-            { url: '/dashboard.html', label: 'Главная' }, { url: '/stock.html', label: 'Склад' },
-            { url: '/sales.html', label: 'Продажи' }, { url: '/supplies.html', label: 'Поставки' },
-            { url: '/acts.html', label: 'Акты' }, { url: '/reports.html', label: 'Отчёты' }
-        ];
-        document.getElementById('nav-menu').innerHTML = MENU.map(m =>
-            `<a href="${m.url}" class="${m.url === '/stock.html' ? 'active' : ''}">${m.label}</a>`).join('');
-        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${user.role === 'Manager' ? 'Менеджер' : 'Продавец'})</b>`;
-        function logout() { localStorage.removeItem('user'); window.location.href = '/login.html'; }
+        // Проверка доступа по роли
+        const allowedRoles = {
+            'dashboard.html': ['Manager', 'WarehouseKeeper', 'Seller'],
+            'stock.html': ['Manager', 'WarehouseKeeper'],
+            'sales.html': ['Manager', 'Seller'],
+            'supplies.html': ['Manager', 'WarehouseKeeper'],
+            'acts.html': ['Manager'],
+            'reports.html': ['Manager']
+        };
 
-        function showMsg(text, ok) {
-            const m = document.getElementById('msg');
-            m.textContent = text;
-            m.className = 'msg show ' + (ok ? 'success' : 'error');
-            setTimeout(() => m.className = 'msg', 4000);
+        const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
+        if (!allowedRoles[currentPage].includes(user.role)) {
+            alert('Доступ запрещён. У вас нет прав на эту страницу.');
+            window.location.href = '/dashboard.html';
         }
 
+        // Меню по роли
+        let menuItems;
+        if (user.role === 'Manager') {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/stock.html', label: 'Склад' },
+                { url: '/sales.html', label: 'Продажи' },
+                { url: '/supplies.html', label: 'Поставки' },
+                { url: '/acts.html', label: 'Акты' },
+                { url: '/reports.html', label: 'Отчёты' }
+            ];
+        } else if (user.role === 'WarehouseKeeper') {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/stock.html', label: 'Склад' },
+                { url: '/supplies.html', label: 'Поставки' }
+            ];
+        } else {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/sales.html', label: 'Продажи' }
+            ];
+        }
+
+        document.getElementById('nav-menu').innerHTML = menuItems
+            .map(item => `<a href="${item.url}" class="${item.url === '/stock.html' ? 'active' : ''}">${item.label}</a>`)
+            .join('');
+
+        const roleLabel = user.role === 'Manager' ? 'Менеджер'
+            : user.role === 'WarehouseKeeper' ? 'Кладовщик'
+                : 'Продавец';
+        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
+
+        // Показать сообщение
+        function showMsg(text, isError) {
+            const msg = document.getElementById('msg');
+            msg.textContent = text;
+            msg.className = 'msg show ' + (isError ? 'error' : 'success');
+            setTimeout(() => msg.className = 'msg', 4000);
+        }
+
+        // Загрузка товаров
         async function loadStock() {
-            const r = await fetch(`${API}/stock`);
-            const items = await r.json();
-            document.getElementById('stock-body').innerHTML = items.map(p => `
-                    <tr>
-                        <td>${p.id}</td><td>${p.name}</td><td>${p.price} ₽</td>
-                        <td><span class="badge ${p.stockQuantity > 0 ? 'ok' : 'out'}">${p.stockQuantity > 0 ? p.stockQuantity + ' шт' : 'нет'}</span></td>
+            try {
+                const response = await fetch(`${API_URL}/stock`);
+                const products = await response.json();
+                const tbody = document.getElementById('stock-body');
+                tbody.innerHTML = '';
+
+                if (products.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#888;">Товары не найдены</td></tr>';
+                    return;
+                }
+
+                products.forEach(p => {
+                    const tr = document.createElement('tr');
+                    const badge = p.stockQuantity > 0
+                        ? `<span class="badge ok">${p.stockQuantity} шт.</span>`
+                        : `<span class="badge out">0 шт.</span>`;
+                    tr.innerHTML = `
+                        <td>${p.id}</td>
+                        <td>${p.name}</td>
+                        <td>${p.price} ₽</td>
+                        <td>${badge}</td>
                         <td><button class="btn danger" onclick="deleteProduct(${p.id})">Удалить</button></td>
-                    </tr>`).join('');
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки товаров:', error);
+            }
         }
 
-        async function loadManufacturers() {
-            const r = await fetch(`${API}/manufacturers`);
-            const items = await r.json();
-            document.getElementById('manu-body').innerHTML = items.map(m =>
-                `<tr><td>${m.id}</td><td>${m.name}</td><td>${m.inn}</td></tr>`).join('');
-        }
-
+        // Добавление товара (параметр stock, как в контроллере)
         async function addProduct() {
             const name = document.getElementById('add-name').value;
             const price = document.getElementById('add-price').value;
             const stock = document.getElementById('add-stock').value;
-            const r = await fetch(`${API}/add-product?name=${encodeURIComponent(name)}&price=${price}&stock=${stock}`, { method: 'POST' });
-            showMsg(await r.text(), r.ok);
-            if (r.ok) loadStock();
+
+            if (!name || !price || !stock) {
+                showMsg('Заполните все поля', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    `${API_URL}/add-product?name=${encodeURIComponent(name)}&price=${price}&stock=${stock}`,
+                    { method: 'POST' }
+                );
+                const text = await response.text();
+                if (response.ok) {
+                    showMsg(text, false);
+                    document.getElementById('add-name').value = '';
+                    document.getElementById('add-price').value = '';
+                    document.getElementById('add-stock').value = '';
+                    loadStock();
+                } else {
+                    showMsg(text, true);
+                }
+            } catch (error) {
+                showMsg('Ошибка: ' + error.message, true);
+            }
         }
 
+        // Обновление товара (параметры newPrice и newStock, как в контроллере)
         async function updateProduct() {
             const id = document.getElementById('upd-id').value;
             const price = document.getElementById('upd-price').value;
             const stock = document.getElementById('upd-stock').value;
-            const r = await fetch(`${API}/update-product?productId=${id}&newPrice=${price}&newStock=${stock}`, { method: 'PUT' });
-            showMsg(await r.text(), r.ok);
-            if (r.ok) loadStock();
+
+            if (!id) {
+                showMsg('Укажите ID товара', true);
+                return;
+            }
+
+            let url = `${API_URL}/update-product?productId=${id}`;
+            if (price) url += `&newPrice=${price}`;
+            if (stock) url += `&newStock=${stock}`;
+
+            try {
+                const response = await fetch(url, { method: 'PUT' });
+                const text = await response.text();
+                if (response.ok) {
+                    showMsg(text, false);
+                    document.getElementById('upd-id').value = '';
+                    document.getElementById('upd-price').value = '';
+                    document.getElementById('upd-stock').value = '';
+                    loadStock();
+                } else {
+                    showMsg(text, true);
+                }
+            } catch (error) {
+                showMsg('Ошибка: ' + error.message, true);
+            }
         }
 
+        // Удаление товара (параметр productId, как в контроллере)
         async function deleteProduct(id) {
             if (!confirm('Удалить товар?')) return;
-            const r = await fetch(`${API}/delete-product?productId=${id}`, { method: 'DELETE' });
-            showMsg(await r.text(), r.ok);
-            if (r.ok) loadStock();
+            try {
+                const response = await fetch(`${API_URL}/delete-product?productId=${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    showMsg('Товар удалён', false);
+                    loadStock();
+                } else {
+                    showMsg(await response.text(), true);
+                }
+            } catch (error) {
+                showMsg('Ошибка: ' + error.message, true);
+            }
         }
 
+        // Поиск товара
         async function findProduct() {
             const name = document.getElementById('find-name').value;
-            const r = await fetch(`${API}/find-product?name=${encodeURIComponent(name)}`);
-            if (!r.ok) { showMsg('Товары не найдены', false); return; }
-            const items = await r.json();
-            document.getElementById('stock-body').innerHTML = items.map(p => `
-                    <tr><td>${p.id}</td><td>${p.name}</td><td>${p.price} ₽</td>
-                    <td><span class="badge ${p.stockQuantity > 0 ? 'ok' : 'out'}">${p.stockQuantity > 0 ? p.stockQuantity + ' шт' : 'нет'}</span></td>
-                    <td><button class="btn danger" onclick="deleteProduct(${p.id})">Удалить</button></td></tr>`).join('');
+            if (!name) {
+                loadStock();
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/find-product?name=${encodeURIComponent(name)}`);
+                const products = await response.json();
+                const tbody = document.getElementById('stock-body');
+                tbody.innerHTML = '';
+
+                if (products.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#888;">Ничего не найдено</td></tr>';
+                    return;
+                }
+
+                products.forEach(p => {
+                    const tr = document.createElement('tr');
+                    const badge = p.stockQuantity > 0
+                        ? `<span class="badge ok">${p.stockQuantity} шт.</span>`
+                        : `<span class="badge out">0 шт.</span>`;
+                    tr.innerHTML = `
+                        <td>${p.id}</td>
+                        <td>${p.name}</td>
+                        <td>${p.price} ₽</td>
+                        <td>${badge}</td>
+                        <td><button class="btn danger" onclick="deleteProduct(${p.id})">Удалить</button></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error('Ошибка поиска:', error);
+            }
         }
 
+        // Загрузка производителей
+        async function loadManufacturers() {
+            try {
+                const response = await fetch(`${API_URL}/manufacturers`);
+                if (!response.ok) return;
+                const manufacturers = await response.json();
+                const tbody = document.getElementById('manu-body');
+                tbody.innerHTML = '';
+
+                if (manufacturers.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#888;">Производители не найдены</td></tr>';
+                    return;
+                }
+
+                manufacturers.forEach(m => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${m.id}</td><td>${m.name}</td><td>${m.inn}</td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки производителей:', error);
+            }
+        }
+
+        // Добавление производителя
         async function addManufacturer() {
             const name = document.getElementById('manu-name').value;
             const inn = document.getElementById('manu-inn').value;
-            const r = await fetch(`${API}/add-manufacturer?name=${encodeURIComponent(name)}&inn=${inn}`, { method: 'POST' });
-            showMsg(await r.text(), r.ok);
-            if (r.ok) loadManufacturers();
+
+            if (!name || !inn) {
+                showMsg('Заполните название и ИНН', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    `${API_URL}/add-manufacturer?name=${encodeURIComponent(name)}&inn=${encodeURIComponent(inn)}`,
+                    { method: 'POST' }
+                );
+                const text = await response.text();
+                if (response.ok) {
+                    showMsg(text, false);
+                    document.getElementById('manu-name').value = '';
+                    document.getElementById('manu-inn').value = '';
+                    loadManufacturers();
+                } else {
+                    showMsg(text, true);
+                }
+            } catch (error) {
+                showMsg('Ошибка: ' + error.message, true);
+            }
         }
 
+        // Загружаем всё при открытии страницы
         loadStock();
         loadManufacturers();
+
+        function logout() {
+            localStorage.removeItem('user');
+            window.location.href = '/login.html';
+        }
     </script>
     <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
 </body>

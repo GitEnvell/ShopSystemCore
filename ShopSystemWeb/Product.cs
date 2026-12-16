@@ -12,14 +12,15 @@
         public Product() { }
 
         // Основной конструктор с валидацией данных
+        // Основной конструктор с валидацией данных
         public Product(string name, decimal price, int stockQuantity)
         {
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException("Название не может быть пустым");
             if (price <= 0)
                 throw new ArgumentException("Цена должна быть положительной");
-            if (stockQuantity < 0)
-                throw new ArgumentException("Остаток не может быть отрицательным");
+            if (stockQuantity <= 0)
+                throw new ArgumentException("Остаток должен быть положительным");
 
             Name = name;
             Price = price;

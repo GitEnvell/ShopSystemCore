@@ -221,34 +221,64 @@
     <script>
         const API_URL = '/api/Store';
         const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) window.location.href = '/login.html';
 
-        if (!user) {
-            window.location.href = '/login.html';
+        // Проверка доступа по роли
+        const allowedRoles = {
+            'dashboard.html': ['Manager', 'WarehouseKeeper', 'Seller'],
+            'stock.html': ['Manager', 'WarehouseKeeper'],
+            'sales.html': ['Manager', 'Seller'],
+            'supplies.html': ['Manager', 'WarehouseKeeper'],
+            'acts.html': ['Manager'],
+            'reports.html': ['Manager']
+        };
+
+        const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
+        if (!allowedRoles[currentPage].includes(user.role)) {
+            alert('Доступ запрещён. У вас нет прав на эту страницу.');
+            window.location.href = '/dashboard.html';
         }
 
-        // Меню только для менеджера
-        const menuItems = [
-            { url: '/dashboard.html', label: 'Главная' },
-            { url: '/stock.html', label: 'Склад' },
-            { url: '/sales.html', label: 'Продажи' },
-            { url: '/supplies.html', label: 'Поставки' },
-            { url: '/acts.html', label: 'Акты' },
-            { url: '/reports.html', label: 'Отчёты' }
-        ];
+        // Меню по роли
+        let menuItems;
+        if (user.role === 'Manager') {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/stock.html', label: 'Склад' },
+                { url: '/sales.html', label: 'Продажи' },
+                { url: '/supplies.html', label: 'Поставки' },
+                { url: '/acts.html', label: 'Акты' },
+                { url: '/reports.html', label: 'Отчёты' }
+            ];
+        } else if (user.role === 'WarehouseKeeper') {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/stock.html', label: 'Склад' },
+                { url: '/supplies.html', label: 'Поставки' }
+            ];
+        } else {
+            menuItems = [
+                { url: '/dashboard.html', label: 'Главная' },
+                { url: '/sales.html', label: 'Продажи' }
+            ];
+        }
 
         document.getElementById('nav-menu').innerHTML = menuItems
             .map(item => `<a href="${item.url}" class="${item.url === '/supplies.html' ? 'active' : ''}">${item.label}</a>`)
             .join('');
 
-        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(Менеджер)</b>`;
+        const roleLabel = user.role === 'Manager' ? 'Менеджер'
+            : user.role === 'WarehouseKeeper' ? 'Кладовщик'
+                : 'Продавец';
+        document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
 
-        // Загружаем список товаров
+        // Загрузка товаров
         async function loadProducts() {
             try {
                 const response = await fetch(`${API_URL}/stock`);
                 const products = await response.json();
-
                 const select = document.getElementById('productId');
+                select.innerHTML = '<option value="">Выберите товар</option>';
                 products.forEach(p => {
                     const option = document.createElement('option');
                     option.value = p.id;
@@ -260,7 +290,7 @@
             }
         }
 
-        // Принять поставку
+        // Приёмка поставки
         async function addSupply() {
             const productId = document.getElementById('productId').value;
             const quantity = document.getElementById('quantity').value;
@@ -276,14 +306,12 @@
                 const response = await fetch(`${API_URL}/add-supply?productId=${productId}&quantity=${quantity}`, {
                     method: 'POST'
                 });
-
                 const text = await response.text();
-
                 if (response.ok) {
                     resultBox.textContent = text;
                     resultBox.className = 'result-box show';
                     document.getElementById('quantity').value = '';
-                    loadProducts(); // Обновляем список товаров
+                    loadProducts();
                 } else {
                     resultBox.textContent = text;
                     resultBox.className = 'result-box error show';
@@ -294,7 +322,6 @@
             }
         }
 
-        // Загружаем товары при открытии страницы
         loadProducts();
 
         function logout() {

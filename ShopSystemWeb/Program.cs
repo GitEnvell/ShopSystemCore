@@ -48,6 +48,7 @@ using (var scope = app.Services.CreateScope())
     context.Users.RemoveRange(context.Users);
     context.Users.Add(new Seller("seller", "Петров П.П.", 1));
     context.Users.Add(new Manager("admin", "Иванов И.И.", "Администрация"));
+    context.Users.Add(new WarehouseKeeper("keeper", "Сидоров С.С.", "Секция А"));
     context.SaveChanges();
     Console.WriteLine("Пользователи пересозданы с ролями!");
 }

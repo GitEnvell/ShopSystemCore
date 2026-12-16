@@ -245,11 +245,19 @@ namespace ShopSystemWeb.Controllers
             if (user == null)
                 return NotFound("Пользователь не найден");
 
-            // Для курсовой пароль совпадает с логином
             if (user.Login != password)
                 return BadRequest("Неверный пароль");
 
-            return Ok(new { login = user.Login, fullName = user.FullName, role = user.Role });
+            // Определяем роль по РЕАЛЬНОМУ типу объекта, а не по полю Role
+            string role = user switch
+            {
+                Manager => "Manager",
+                WarehouseKeeper => "WarehouseKeeper",
+                Seller => "Seller",
+                _ => user.Role
+            };
+
+            return Ok(new { login = user.Login, fullName = user.FullName, role });
         }
     }
 }
