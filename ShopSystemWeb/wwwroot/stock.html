@@ -15,6 +15,8 @@
             background: #f4f5f7;
             color: #333;
             min-height: 100vh;
+            display: flex;
+            flex-direction: column;
         }
 
         .app-header {
@@ -30,6 +32,7 @@
             .app-header .logo {
                 font-size: 20px;
                 font-weight: 700;
+                color: #333;
             }
 
             .app-header nav {
@@ -43,6 +46,7 @@
                     font-size: 14px;
                     padding: 8px 14px;
                     border-radius: 8px;
+                    transition: background 0.2s;
                 }
 
                     .app-header nav a:hover {
@@ -82,7 +86,7 @@
             max-width: 1100px;
             margin: 0 auto;
             padding: 40px 30px;
-            width: 100%;
+            flex: 1 0 auto;
         }
 
         .page-title {
@@ -110,16 +114,19 @@
             margin-bottom: 14px;
         }
 
-            .form-row input {
+            .form-row input,
+            .form-row select {
                 flex: 1;
                 min-width: 140px;
                 padding: 10px 12px;
                 border: 2px solid #e0e0e0;
                 border-radius: 8px;
                 font-size: 14px;
+                background: #fff;
             }
 
-                .form-row input:focus {
+                .form-row input:focus,
+                .form-row select:focus {
                     outline: none;
                     border-color: #667eea;
                 }
@@ -133,6 +140,7 @@
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
         }
 
             .btn:hover {
@@ -140,10 +148,36 @@
                 box-shadow: 0 8px 16px rgba(102,126,234,0.35);
             }
 
+            .btn.success {
+                background: #27ae60;
+            }
+
             .btn.danger {
                 background: #e74c3c;
-                padding: 6px 12px;
-                font-size: 13px;
+            }
+
+            .btn.secondary {
+                background: #95a5a6;
+            }
+
+        .result-box {
+            background: #f0f9ff;
+            border-left: 4px solid #667eea;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 16px;
+            font-size: 14px;
+            display: none;
+        }
+
+            .result-box.show {
+                display: block;
+            }
+
+            .result-box.error {
+                background: #fee;
+                border-left-color: #c0392b;
+                color: #c33;
             }
 
         table {
@@ -166,7 +200,7 @@
 
         .badge {
             display: inline-block;
-            padding: 3px 10px;
+            padding: 4px 12px;
             border-radius: 20px;
             font-size: 12px;
             font-weight: 600;
@@ -182,47 +216,47 @@
                 color: #c0392b;
             }
 
-        .msg {
-            padding: 10px 14px;
-            border-radius: 8px;
-            margin-bottom: 14px;
-            font-size: 14px;
-            display: none;
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 20px;
+            flex-wrap: wrap;
         }
 
-            .msg.show {
-                display: block;
-            }
-
-            .msg.success {
-                background: #d4f5dd;
-                color: #27ae60;
-            }
-
-            .msg.error {
-                background: #fde3e3;
-                color: #c0392b;
-            }
-
-
-            body {
-                display: flex;
-                flex-direction: column;
-            }
-
-            .container {
-                flex: 1 0 auto;
-            }
-
-            .app-footer {
-                flex-shrink: 0;
-                background: #fff;
-                border-top: 1px solid #eee;
-                padding: 16px 30px;
-                text-align: center;
-                color: #999;
+            .pagination .btn {
+                padding: 8px 14px;
                 font-size: 13px;
             }
+
+                .pagination .btn.active {
+                    background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+                    box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+                }
+
+                .pagination .btn:disabled {
+                    opacity: 0.4;
+                    cursor: not-allowed;
+                    transform: none;
+                    box-shadow: none;
+                }
+
+        .page-info {
+            font-size: 13px;
+            color: #888;
+            margin: 0 10px;
+        }
+
+        .app-footer {
+            flex-shrink: 0;
+            background: #fff;
+            border-top: 1px solid #eee;
+            padding: 16px 30px;
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+        }
     </style>
 </head>
 <body>
@@ -237,65 +271,98 @@
 
     <div class="container">
         <h1 class="page-title">📦 Склад</h1>
-        <div id="msg" class="msg"></div>
 
-        <div class="panel">
-            <h2>Товары на складе</h2>
-            <table>
-                <thead><tr><th>ID</th><th>Название</th><th>Цена</th><th>Остаток</th><th></th></tr></thead>
-                <tbody id="stock-body"></tbody>
-            </table>
-        </div>
-
+        <!-- Форма добавления товара -->
         <div class="panel">
             <h2>Добавить товар</h2>
             <div class="form-row">
-                <input id="add-name" placeholder="Название">
-                <input id="add-price" type="number" placeholder="Цена">
-                <input id="add-stock" type="number" placeholder="Остаток">
-                <button class="btn" onclick="addProduct()">Добавить</button>
+                <input type="text" id="add-name" placeholder="Название товара">
+                <input type="number" id="add-price" placeholder="Цена" min="0" step="0.01">
+                <input type="number" id="add-stock" placeholder="Остаток" min="0">
+                <select id="add-manufacturer">
+                    <option value="">Выберите производителя</option>
+                </select>
+                <button class="btn success" onclick="addProduct()">Добавить</button>
             </div>
         </div>
 
+        <!-- Форма обновления товара -->
         <div class="panel">
             <h2>Обновить товар</h2>
             <div class="form-row">
-                <input id="upd-id" type="number" placeholder="ID товара">
-                <input id="upd-price" type="number" placeholder="Новая цена">
-                <input id="upd-stock" type="number" placeholder="Новый остаток">
+                <input type="number" id="upd-id" placeholder="ID товара">
+                <input type="number" id="upd-price" placeholder="Новая цена" min="0" step="0.01">
+                <input type="number" id="upd-stock" placeholder="Новый остаток" min="0">
                 <button class="btn" onclick="updateProduct()">Обновить</button>
             </div>
         </div>
 
+        <!-- Поиск -->
         <div class="panel">
-            <h2>Поиск по названию</h2>
+            <h2>Поиск товара</h2>
             <div class="form-row">
-                <input id="find-name" placeholder="Название (часть)">
+                <input type="text" id="find-name" placeholder="Название товара">
                 <button class="btn" onclick="findProduct()">Найти</button>
-                <button class="btn" onclick="loadStock()">Показать все</button>
+                <button class="btn secondary" onclick="resetSearch()">Сбросить</button>
             </div>
         </div>
 
+        <!-- Сообщение -->
+        <div id="msg" class="result-box"></div>
+
+        <!-- Таблица товаров -->
+        <div class="panel">
+            <h2>Товары на складе</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Название</th>
+                        <th>Производитель</th>
+                        <th>Цена</th>
+                        <th>Остаток</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody id="stock-body"></tbody>
+            </table>
+            <div id="pagination" class="pagination"></div>
+        </div>
+
+        <!-- Справочник производителей -->
         <div class="panel">
             <h2>Производители</h2>
+            <div class="form-row">
+                <input type="text" id="manu-name" placeholder="Название производителя">
+                <input type="text" id="manu-inn" placeholder="ИНН">
+                <button class="btn success" onclick="addManufacturer()">Добавить</button>
+            </div>
             <table>
-                <thead><tr><th>ID</th><th>Название</th><th>ИНН</th></tr></thead>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Название</th>
+                        <th>ИНН</th>
+                    </tr>
+                </thead>
                 <tbody id="manu-body"></tbody>
             </table>
-            <div class="form-row" style="margin-top:14px">
-                <input id="manu-name" placeholder="Название производителя">
-                <input id="manu-inn" placeholder="ИНН">
-                <button class="btn" onclick="addManufacturer()">Добавить</button>
-            </div>
         </div>
     </div>
 
+    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
+
     <script>
+        // Базовый URL API-контроллера
         const API_URL = '/api/Store';
+
+        // Получаем данные авторизованного пользователя из localStorage
         const user = JSON.parse(localStorage.getItem('user'));
+
+        // Если пользователь не авторизован — редирект на страницу входа
         if (!user) window.location.href = '/login.html';
 
-        // Проверка доступа по роли
+        // Таблица доступа: какие роли могут открывать каждую страницу
         const allowedRoles = {
             'dashboard.html': ['Manager', 'WarehouseKeeper', 'Seller'],
             'stock.html': ['Manager', 'WarehouseKeeper'],
@@ -305,15 +372,19 @@
             'reports.html': ['Manager']
         };
 
+        // Определяем текущую страницу по URL
         const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
+
+        // Проверка: есть ли роль пользователя в списке разрешённых для этой страницы
         if (!allowedRoles[currentPage].includes(user.role)) {
             alert('Доступ запрещён. У вас нет прав на эту страницу.');
             window.location.href = '/dashboard.html';
         }
 
-        // Меню по роли
+        // Формируем пункты меню в зависимости от роли пользователя
         let menuItems;
         if (user.role === 'Manager') {
+            // Менеджер видит все разделы
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
@@ -323,109 +394,218 @@
                 { url: '/reports.html', label: 'Отчёты' }
             ];
         } else if (user.role === 'WarehouseKeeper') {
+            // Кладовщик — только склад и поставки
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
                 { url: '/supplies.html', label: 'Поставки' }
             ];
         } else {
+            // Продавец — только продажи
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/sales.html', label: 'Продажи' }
             ];
         }
 
+        // Отрисовываем меню в навигационной панели (активный пункт — Склад)
         document.getElementById('nav-menu').innerHTML = menuItems
             .map(item => `<a href="${item.url}" class="${item.url === '/stock.html' ? 'active' : ''}">${item.label}</a>`)
             .join('');
 
+        // Переводим техническое название роли в читаемое и выводим ФИО пользователя
         const roleLabel = user.role === 'Manager' ? 'Менеджер'
             : user.role === 'WarehouseKeeper' ? 'Кладовщик'
                 : 'Продавец';
         document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
 
-        // Показать сообщение
+        // ===== ПАГИНАЦИЯ =====
+        let currentStockPage = 1;  // текущая страница списка товаров
+        const pageSize = 20;       // количество записей на странице
+
+        // Показать временное сообщение (успех или ошибка), исчезает через 4 секунды
         function showMsg(text, isError) {
             const msg = document.getElementById('msg');
             msg.textContent = text;
-            msg.className = 'msg show ' + (isError ? 'error' : 'success');
-            setTimeout(() => msg.className = 'msg', 4000);
+            msg.className = 'result-box show' + (isError ? ' error' : '');
+            setTimeout(() => msg.className = 'result-box', 4000);
         }
 
-        // Загрузка товаров
-        async function loadStock() {
+        // Загрузка товаров с серверной пагинацией
+        async function loadStock(page = 1) {
+            currentStockPage = page;
             try {
-                const response = await fetch(`${API_URL}/stock`);
-                const products = await response.json();
+                // Получаем порцию товаров с сервера (page и pageSize передаются в URL)
+                const response = await fetch(`${API_URL}/stock?page=${page}&pageSize=${pageSize}`);
+                const data = await response.json();
                 const tbody = document.getElementById('stock-body');
                 tbody.innerHTML = '';
 
-                if (products.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#888;">Товары не найдены</td></tr>';
+                // Если товаров нет — показываем заглушку
+                if (!data.products || data.products.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#888;">Товары не найдены</td></tr>';
+                    renderPagination(0, 0);
                     return;
                 }
 
-                products.forEach(p => {
+                // Отрисовываем каждый товар в виде строки таблицы
+                data.products.forEach(p => {
                     const tr = document.createElement('tr');
+                    // Цветной бейдж: зелёный если есть остаток, красный если 0
                     const badge = p.stockQuantity > 0
                         ? `<span class="badge ok">${p.stockQuantity} шт.</span>`
                         : `<span class="badge out">0 шт.</span>`;
+                    const manufacturerName = p.manufacturerName || '—';
                     tr.innerHTML = `
                         <td>${p.id}</td>
                         <td>${p.name}</td>
+                        <td>${manufacturerName}</td>
                         <td>${p.price} ₽</td>
                         <td>${badge}</td>
                         <td><button class="btn danger" onclick="deleteProduct(${p.id})">Удалить</button></td>
                     `;
                     tbody.appendChild(tr);
                 });
+
+                // Отрисовываем кнопки пагинации
+                renderPagination(data.totalPages, data.totalCount);
             } catch (error) {
                 console.error('Ошибка загрузки товаров:', error);
             }
         }
 
-        // Добавление товара (параметр stock, как в контроллере)
+        // Отрисовка кнопок пагинации (← Назад, 1, 2, ..., Вперёд →)
+        function renderPagination(totalPages, totalCount) {
+            const container = document.getElementById('pagination');
+            container.innerHTML = '';
+
+            // Если страниц одна или меньше — показываем только счётчик
+            if (totalPages <= 1) {
+                if (totalCount > 0) {
+                    container.innerHTML = `<span class="page-info">Всего товаров: ${totalCount}</span>`;
+                }
+                return;
+            }
+
+            // Кнопка "Назад"
+            const prevBtn = document.createElement('button');
+            prevBtn.textContent = '← Назад';
+            prevBtn.className = 'btn';
+            prevBtn.disabled = currentStockPage === 1;
+            prevBtn.onclick = () => { if (currentStockPage > 1) loadStock(currentStockPage - 1); };
+            container.appendChild(prevBtn);
+
+            // Номера страниц (максимум 5 видимых кнопок, остальные — через троеточия)
+            const maxVisible = 5;
+            let start = Math.max(1, currentStockPage - Math.floor(maxVisible / 2));
+            let end = Math.min(totalPages, start + maxVisible - 1);
+            if (end - start < maxVisible - 1) start = Math.max(1, end - maxVisible + 1);
+
+            // Кнопка первой страницы + троеточия, если нужно
+            if (start > 1) {
+                const firstBtn = document.createElement('button');
+                firstBtn.textContent = '1';
+                firstBtn.className = 'btn';
+                firstBtn.onclick = () => loadStock(1);
+                container.appendChild(firstBtn);
+                if (start > 2) {
+                    const dots = document.createElement('span');
+                    dots.textContent = '...';
+                    dots.className = 'page-info';
+                    container.appendChild(dots);
+                }
+            }
+
+            // Номера страниц в видимом диапазоне
+            for (let i = start; i <= end; i++) {
+                const btn = document.createElement('button');
+                btn.textContent = i;
+                btn.className = 'btn' + (i === currentStockPage ? ' active' : '');
+                btn.onclick = () => loadStock(i);
+                container.appendChild(btn);
+            }
+
+            // Кнопка последней страницы + троеточия, если нужно
+            if (end < totalPages) {
+                if (end < totalPages - 1) {
+                    const dots = document.createElement('span');
+                    dots.textContent = '...';
+                    dots.className = 'page-info';
+                    container.appendChild(dots);
+                }
+                const lastBtn = document.createElement('button');
+                lastBtn.textContent = totalPages;
+                lastBtn.className = 'btn';
+                lastBtn.onclick = () => loadStock(totalPages);
+                container.appendChild(lastBtn);
+            }
+
+            // Кнопка "Вперёд"
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = 'Вперёд →';
+            nextBtn.className = 'btn';
+            nextBtn.disabled = currentStockPage === totalPages;
+            nextBtn.onclick = () => { if (currentStockPage < totalPages) loadStock(currentStockPage + 1); };
+            container.appendChild(nextBtn);
+
+            // Информация о текущей странице и общем количестве
+            const info = document.createElement('span');
+            info.className = 'page-info';
+            info.textContent = `Стр. ${currentStockPage} из ${totalPages} (всего: ${totalCount})`;
+            container.appendChild(info);
+        }
+
+        // Добавление товара (с выбором производителя из списка)
         async function addProduct() {
             const name = document.getElementById('add-name').value;
             const price = document.getElementById('add-price').value;
             const stock = document.getElementById('add-stock').value;
+            const manufacturerId = document.getElementById('add-manufacturer').value;
 
-            if (!name || !price || !stock) {
-                showMsg('Заполните все поля', true);
+            // Валидация: все четыре поля должны быть заполнены
+            if (!name || !price || !stock || !manufacturerId) {
+                showMsg('Заполните все поля, включая производителя', true);
                 return;
             }
 
             try {
+                // Отправляем POST-запрос с параметрами name, price, stock, manufacturerId
                 const response = await fetch(
-                    `${API_URL}/add-product?name=${encodeURIComponent(name)}&price=${price}&stock=${stock}`,
+                    `${API_URL}/add-product?name=${encodeURIComponent(name)}&price=${price}&stock=${stock}&manufacturerId=${manufacturerId}`,
                     { method: 'POST' }
                 );
                 const text = await response.text();
                 if (response.ok) {
+                    // Успех: показываем сообщение, очищаем форму, перезагружаем таблицу на первую страницу
                     showMsg(text, false);
                     document.getElementById('add-name').value = '';
                     document.getElementById('add-price').value = '';
                     document.getElementById('add-stock').value = '';
-                    loadStock();
+                    document.getElementById('add-manufacturer').value = '';
+                    loadStock(1);
                 } else {
+                    // Ошибка валидации на сервере (например, отрицательная цена)
                     showMsg(text, true);
                 }
             } catch (error) {
+                // Сетевая ошибка
                 showMsg('Ошибка: ' + error.message, true);
             }
         }
 
-        // Обновление товара (параметры newPrice и newStock, как в контроллере)
+        // Обновление товара (цена и/или остаток)
         async function updateProduct() {
             const id = document.getElementById('upd-id').value;
             const price = document.getElementById('upd-price').value;
             const stock = document.getElementById('upd-stock').value;
 
+            // Валидация: ID обязателен, цена и остаток — опциональны
             if (!id) {
                 showMsg('Укажите ID товара', true);
                 return;
             }
 
+            // Формируем URL: базовый + только заполненные параметры
             let url = `${API_URL}/update-product?productId=${id}`;
             if (price) url += `&newPrice=${price}`;
             if (stock) url += `&newStock=${stock}`;
@@ -438,7 +618,7 @@
                     document.getElementById('upd-id').value = '';
                     document.getElementById('upd-price').value = '';
                     document.getElementById('upd-stock').value = '';
-                    loadStock();
+                    loadStock(currentStockPage);  // остаёмся на той же странице
                 } else {
                     showMsg(text, true);
                 }
@@ -447,14 +627,14 @@
             }
         }
 
-        // Удаление товара (параметр productId, как в контроллере)
+        // Удаление товара по ID (с подтверждением)
         async function deleteProduct(id) {
             if (!confirm('Удалить товар?')) return;
             try {
                 const response = await fetch(`${API_URL}/delete-product?productId=${id}`, { method: 'DELETE' });
                 if (response.ok) {
                     showMsg('Товар удалён', false);
-                    loadStock();
+                    loadStock(currentStockPage);  // остаёмся на той же странице
                 } else {
                     showMsg(await response.text(), true);
                 }
@@ -463,11 +643,12 @@
             }
         }
 
-        // Поиск товара
+        // Поиск товара по названию (нечёткое совпадение, без пагинации)
         async function findProduct() {
             const name = document.getElementById('find-name').value;
+            // Если поле пустое — показываем весь склад
             if (!name) {
-                loadStock();
+                loadStock(1);
                 return;
             }
             try {
@@ -476,31 +657,45 @@
                 const tbody = document.getElementById('stock-body');
                 tbody.innerHTML = '';
 
-                if (products.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#888;">Ничего не найдено</td></tr>';
+                // Если ничего не найдено — показываем заглушку
+                if (!products || products.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#888;">Ничего не найдено</td></tr>';
+                    document.getElementById('pagination').innerHTML = '';
                     return;
                 }
 
+                // Отрисовываем найденные товары в том же формате, что и loadStock
                 products.forEach(p => {
                     const tr = document.createElement('tr');
                     const badge = p.stockQuantity > 0
                         ? `<span class="badge ok">${p.stockQuantity} шт.</span>`
                         : `<span class="badge out">0 шт.</span>`;
+                    const manufacturerName = p.manufacturerName || '—';
                     tr.innerHTML = `
                         <td>${p.id}</td>
                         <td>${p.name}</td>
+                        <td>${manufacturerName}</td>
                         <td>${p.price} ₽</td>
                         <td>${badge}</td>
                         <td><button class="btn danger" onclick="deleteProduct(${p.id})">Удалить</button></td>
                     `;
                     tbody.appendChild(tr);
                 });
+
+                document.getElementById('pagination').innerHTML =
+                    `<span class="page-info">Найдено: ${products.length} (поиск без пагинации)</span>`;
             } catch (error) {
                 console.error('Ошибка поиска:', error);
             }
         }
 
-        // Загрузка производителей
+        // Сброс поиска — возврат к пагинированному списку
+        function resetSearch() {
+            document.getElementById('find-name').value = '';
+            loadStock(1);
+        }
+
+        // Загрузка производителей в таблицу справочника
         async function loadManufacturers() {
             try {
                 const response = await fetch(`${API_URL}/manufacturers`);
@@ -509,11 +704,13 @@
                 const tbody = document.getElementById('manu-body');
                 tbody.innerHTML = '';
 
+                // Если производителей нет — показываем заглушку
                 if (manufacturers.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#888;">Производители не найдены</td></tr>';
                     return;
                 }
 
+                // Отрисовываем каждого производителя: ID, название, ИНН
                 manufacturers.forEach(m => {
                     const tr = document.createElement('tr');
                     tr.innerHTML = `<td>${m.id}</td><td>${m.name}</td><td>${m.inn}</td>`;
@@ -524,11 +721,35 @@
             }
         }
 
-        // Добавление производителя
+        // Загрузка производителей в выпадающий список формы добавления товара
+        async function loadManufacturersForSelect() {
+            try {
+                const response = await fetch(`${API_URL}/manufacturers`);
+                if (!response.ok) return;
+                const manufacturers = await response.json();
+                const select = document.getElementById('add-manufacturer');
+
+                // Очищаем список и добавляем пункт-заглушку
+                select.innerHTML = '<option value="">Выберите производителя</option>';
+
+                // Заполняем выпадающий список названиями производителей
+                manufacturers.forEach(m => {
+                    const option = document.createElement('option');
+                    option.value = m.id;
+                    option.textContent = m.name;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки производителей в список:', error);
+            }
+        }
+
+        // Добавление нового производителя в справочник
         async function addManufacturer() {
             const name = document.getElementById('manu-name').value;
             const inn = document.getElementById('manu-inn').value;
 
+            // Валидация: название и ИНН обязательны
             if (!name || !inn) {
                 showMsg('Заполните название и ИНН', true);
                 return;
@@ -544,7 +765,9 @@
                     showMsg(text, false);
                     document.getElementById('manu-name').value = '';
                     document.getElementById('manu-inn').value = '';
+                    // Обновляем и таблицу справочника, и выпадающий список
                     loadManufacturers();
+                    loadManufacturersForSelect();
                 } else {
                     showMsg(text, true);
                 }
@@ -553,15 +776,16 @@
             }
         }
 
-        // Загружаем всё при открытии страницы
-        loadStock();
-        loadManufacturers();
-
+        // Выход из системы: очищаем localStorage и переходим на страницу входа
         function logout() {
             localStorage.removeItem('user');
             window.location.href = '/login.html';
         }
+
+        // Загружаем всё при открытии страницы
+        loadStock(1);
+        loadManufacturers();
+        loadManufacturersForSelect();
     </script>
-    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
 </body>
 </html>

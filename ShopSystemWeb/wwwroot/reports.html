@@ -219,29 +219,38 @@
     </div>
 
     <script>
+        // Базовый URL API-контроллера
         const API_URL = '/api/Store';
+
+        // Получаем данные авторизованного пользователя из localStorage
         const user = JSON.parse(localStorage.getItem('user'));
+
+        // Если пользователь не авторизован — редирект на страницу входа
         if (!user) window.location.href = '/login.html';
 
-        // Проверка доступа по роли
+        // Таблица доступа: какие роли могут открывать каждую страницу
         const allowedRoles = {
             'dashboard.html': ['Manager', 'WarehouseKeeper', 'Seller'],
             'stock.html': ['Manager', 'WarehouseKeeper'],
             'sales.html': ['Manager', 'Seller'],
             'supplies.html': ['Manager', 'WarehouseKeeper'],
             'acts.html': ['Manager'],
-            'reports.html': ['Manager']
+            'reports.html': ['Manager']  // Отчёты доступны только менеджеру
         };
 
+        // Определяем текущую страницу по URL
         const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
+
+        // Проверка: есть ли роль пользователя в списке разрешённых для этой страницы
         if (!allowedRoles[currentPage].includes(user.role)) {
             alert('Доступ запрещён. У вас нет прав на эту страницу.');
             window.location.href = '/dashboard.html';
         }
 
-        // Меню по роли
+        // Формируем пункты меню в зависимости от роли пользователя
         let menuItems;
         if (user.role === 'Manager') {
+            // Менеджер видит все разделы
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
@@ -251,38 +260,49 @@
                 { url: '/reports.html', label: 'Отчёты' }
             ];
         } else if (user.role === 'WarehouseKeeper') {
+            // Кладовщик — только склад и поставки
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
                 { url: '/supplies.html', label: 'Поставки' }
             ];
         } else {
+            // Продавец — только продажи
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/sales.html', label: 'Продажи' }
             ];
         }
 
+        // Отрисовываем меню в навигационной панели (активный пункт — Отчёты)
         document.getElementById('nav-menu').innerHTML = menuItems
             .map(item => `<a href="${item.url}" class="${item.url === '/reports.html' ? 'active' : ''}">${item.label}</a>`)
             .join('');
 
+        // Переводим техническое название роли в читаемое и выводим ФИО пользователя
         const roleLabel = user.role === 'Manager' ? 'Менеджер'
             : user.role === 'WarehouseKeeper' ? 'Кладовщик'
                 : 'Продавец';
         document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
 
-        // Загрузка отчёта
+        // Загрузка показателей отчёта (выручка и количество продаж за сегодня)
         async function loadReport() {
             try {
+                // Получаем текстовый отчёт с выручкой
                 const response = await fetch(`${API_URL}/report`);
                 const text = await response.text();
+
+                // Извлекаем выручку регулярным выражением из строки "Выручка за сегодня: 800,0 руб."
                 const match = text.match(/Выручка за сегодня: ([\d.,]+) руб\./);
                 if (match) {
                     document.getElementById('revenueToday').textContent = `${match[1]} ₽`;
                 }
+
+                // Получаем экспортный отчёт для подсчёта количества продаж
                 const exportResponse = await fetch(`${API_URL}/export-report`);
                 const exportText = await exportResponse.text();
+
+                // Извлекаем количество продаж из строки "Продаж: 1"
                 const salesMatch = exportText.match(/Продаж: (\d+)/);
                 if (salesMatch) {
                     document.getElementById('salesCount').textContent = salesMatch[1];
@@ -292,11 +312,13 @@
             }
         }
 
-        // Экспорт отчёта
+        // Экспорт отчёта: формирует текстовое представление и показывает в блоке на странице
         async function exportReport() {
             try {
                 const response = await fetch(`${API_URL}/export-report`);
                 const text = await response.text();
+
+                // Выводим текст отчёта в блок на странице
                 const reportBox = document.getElementById('reportBox');
                 reportBox.textContent = text;
                 reportBox.classList.add('show');
@@ -305,8 +327,10 @@
             }
         }
 
+        // Загружаем отчёт при открытии страницы
         loadReport();
 
+        // Выход из системы: очищаем localStorage и переходим на страницу входа
         function logout() {
             localStorage.removeItem('user');
             window.location.href = '/login.html';

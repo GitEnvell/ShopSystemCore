@@ -22,11 +22,20 @@ namespace ShopSystemWeb
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // Связь: один производитель → много товаров
+            modelBuilder.Entity<Product>()
+                .HasOne(p => p.Manufacturer)
+                .WithMany()
+                .HasForeignKey(p => p.ManufacturerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Связь: одна продажа → много позиций продажи
             modelBuilder.Entity<SaleItem>()
                 .HasOne<Sale>()
                 .WithMany(s => s.Items)
                 .HasForeignKey("SaleId");
 
+            // Связь: одна поставка → много позиций поставки
             modelBuilder.Entity<SupplyItem>()
                 .HasOne<Supply>()
                 .WithMany(s => s.Items)

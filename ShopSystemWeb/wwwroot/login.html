@@ -173,34 +173,41 @@
     </div>
 
     <script>
+        // Базовый URL API-контроллера
         const API_URL = '/api/Store';
 
+        // Обработчик отправки формы входа
         document.getElementById('loginForm').addEventListener('submit', async function (e) {
-            e.preventDefault();
+            e.preventDefault(); // отменяем стандартную отправку формы
 
+            // Получаем значения из полей ввода
             const login = document.getElementById('login').value;
             const password = document.getElementById('password').value;
             const errorDiv = document.getElementById('errorMessage');
 
             try {
+                // Отправляем POST-запрос на сервер с логином и паролем
                 const response = await fetch(`${API_URL}/login?login=${login}&password=${password}`, {
                     method: 'POST'
                 });
 
+                // Если сервер вернул ошибку (4xx/5xx) — выбрасываем исключение
                 if (!response.ok) {
                     const errorText = await response.text();
                     throw new Error(errorText);
                 }
 
+                // Парсим JSON-ответ с данными пользователя (login, fullName, role)
                 const userData = await response.json();
 
-                // Сохраняем данные пользователя в localStorage
+                // Сохраняем данные пользователя в localStorage браузера
                 localStorage.setItem('user', JSON.stringify(userData));
 
-                // Переходим на главную страницу
+                // Переходим на главную панель
                 window.location.href = '/dashboard.html';
 
             } catch (error) {
+                // Показываем текст ошибки под формой
                 errorDiv.textContent = error.message;
                 errorDiv.classList.add('show');
             }

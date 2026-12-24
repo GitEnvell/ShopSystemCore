@@ -15,6 +15,8 @@
             background: #f4f5f7;
             color: #333;
             min-height: 100vh;
+            display: flex;
+            flex-direction: column;
         }
 
         .app-header {
@@ -84,11 +86,12 @@
             max-width: 1100px;
             margin: 0 auto;
             padding: 40px 30px;
+            flex: 1 0 auto;
         }
 
         .page-title {
             font-size: 26px;
-            margin-bottom: 6px;
+            margin-bottom: 24px;
         }
 
         .panel {
@@ -118,9 +121,10 @@
                 border: 2px solid #e0e0e0;
                 border-radius: 8px;
                 font-size: 14px;
+                background: #fff;
             }
 
-                .form-row input:focus {
+                .form-row input:focus, .form-row select:focus {
                     outline: none;
                     border-color: #667eea;
                 }
@@ -162,26 +166,71 @@
                 color: #c33;
             }
 
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
 
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
 
-            body {
-                display: flex;
-                flex-direction: column;
-            }
+        th {
+            color: #888;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
 
-            .container {
-                flex: 1 0 auto;
-            }
+        .hint {
+            color: #888;
+            font-size: 13px;
+            margin-top: 8px;
+        }
 
-            .app-footer {
-                flex-shrink: 0;
-                background: #fff;
-                border-top: 1px solid #eee;
-                padding: 16px 30px;
-                text-align: center;
-                color: #999;
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+            .pagination .btn {
+                padding: 8px 14px;
                 font-size: 13px;
             }
+
+                .pagination .btn.active {
+                    background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+                    box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+                }
+
+                .pagination .btn:disabled {
+                    opacity: 0.4;
+                    cursor: not-allowed;
+                    transform: none;
+                    box-shadow: none;
+                }
+
+        .page-info {
+            font-size: 13px;
+            color: #888;
+            margin: 0 10px;
+        }
+
+        .app-footer {
+            flex-shrink: 0;
+            background: #fff;
+            border-top: 1px solid #eee;
+            padding: 16px 30px;
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+        }
     </style>
 </head>
 <body>
@@ -195,7 +244,7 @@
     </header>
 
     <div class="container">
-        <h1 class="page-title">🚚 Приёмка поставки</h1>
+        <h1 class="page-title">🚚 Поставки</h1>
 
         <div class="panel">
             <h2>Новая поставка</h2>
@@ -204,26 +253,45 @@
                     <option value="">Выберите товар</option>
                 </select>
                 <input type="number" id="quantity" placeholder="Количество" min="1">
+                <input type="number" id="purchasePrice" placeholder="Закупочная цена" min="0" step="0.01">
                 <button class="btn" onclick="addSupply()">Принять поставку</button>
             </div>
+            <div class="hint">Закупочная цена указывается по накладной поставщика.</div>
             <div id="supplyResult" class="result-box"></div>
         </div>
 
         <div class="panel">
-            <h2>Информация</h2>
-            <p style="color: #666; font-size: 14px;">
-                При приёмке поставки товар автоматически добавляется на склад.
-                Закупочная цена рассчитывается как 50% от розничной цены.
-            </p>
+            <h2>История поставок</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Товар</th>
+                        <th>Количество</th>
+                        <th>Зак. цена</th>
+                        <th>Сумма</th>
+                        <th>Дата</th>
+                    </tr>
+                </thead>
+                <tbody id="suppliesTableBody"></tbody>
+            </table>
+            <div id="pagination" class="pagination"></div>
         </div>
     </div>
 
+    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
+
     <script>
+        // Базовый URL API-контроллера
         const API_URL = '/api/Store';
+
+        // Получаем данные авторизованного пользователя из localStorage
         const user = JSON.parse(localStorage.getItem('user'));
+
+        // Если пользователь не авторизован — редирект на страницу входа
         if (!user) window.location.href = '/login.html';
 
-        // Проверка доступа по роли
+        // Таблица доступа: какие роли могут открывать каждую страницу
         const allowedRoles = {
             'dashboard.html': ['Manager', 'WarehouseKeeper', 'Seller'],
             'stock.html': ['Manager', 'WarehouseKeeper'],
@@ -233,15 +301,19 @@
             'reports.html': ['Manager']
         };
 
+        // Определяем текущую страницу по URL
         const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
+
+        // Проверка: есть ли роль пользователя в списке разрешённых для этой страницы
         if (!allowedRoles[currentPage].includes(user.role)) {
             alert('Доступ запрещён. У вас нет прав на эту страницу.');
             window.location.href = '/dashboard.html';
         }
 
-        // Меню по роли
+        // Формируем пункты меню в зависимости от роли пользователя
         let menuItems;
         if (user.role === 'Manager') {
+            // Менеджер видит все разделы
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
@@ -251,34 +323,46 @@
                 { url: '/reports.html', label: 'Отчёты' }
             ];
         } else if (user.role === 'WarehouseKeeper') {
+            // Кладовщик — только склад и поставки
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
                 { url: '/supplies.html', label: 'Поставки' }
             ];
         } else {
+            // Продавец — только продажи (на страницу поставок не попадёт из-за проверки выше)
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/sales.html', label: 'Продажи' }
             ];
         }
 
+        // Отрисовываем меню в навигационной панели (активный пункт — Поставки)
         document.getElementById('nav-menu').innerHTML = menuItems
             .map(item => `<a href="${item.url}" class="${item.url === '/supplies.html' ? 'active' : ''}">${item.label}</a>`)
             .join('');
 
+        // Переводим техническое название роли в читаемое и выводим ФИО пользователя
         const roleLabel = user.role === 'Manager' ? 'Менеджер'
             : user.role === 'WarehouseKeeper' ? 'Кладовщик'
                 : 'Продавец';
         document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
 
-        // Загрузка товаров
+        // ===== ПАГИНАЦИЯ =====
+        let currentSuppliesPage = 1;  // текущая страница списка поставок
+        const pageSize = 20;          // количество записей на странице
+
+        // Загрузка товаров в выпадающий список (через эндпоинт без пагинации)
         async function loadProducts() {
             try {
-                const response = await fetch(`${API_URL}/stock`);
-                const products = await response.json();
+                const response = await fetch(`${API_URL}/all-products`);
+                const products = await response.json();  // сразу массив
                 const select = document.getElementById('productId');
+
+                // Очищаем список и добавляем пункт-заглушку
                 select.innerHTML = '<option value="">Выберите товар</option>';
+
+                // Заполняем выпадающий список: название, остаток, цена
                 products.forEach(p => {
                     const option = document.createElement('option');
                     option.value = p.id;
@@ -290,45 +374,178 @@
             }
         }
 
-        // Приёмка поставки
+        // Загрузка и отрисовка списка поставок с серверной пагинацией
+        async function loadSupplies(page = 1) {
+            currentSuppliesPage = page;
+            try {
+                // Получаем порцию поставок с сервера (page и pageSize передаются в URL)
+                const response = await fetch(`${API_URL}/get-supplies?page=${page}&pageSize=${pageSize}`);
+                const data = await response.json();
+                const tbody = document.getElementById('suppliesTableBody');
+                tbody.innerHTML = '';
+
+                const supplies = data.items;
+
+                // Если поставок нет — показываем заглушку
+                if (!supplies || supplies.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#888;">Поставки не найдены</td></tr>';
+                    renderPagination(0, 0);
+                    return;
+                }
+
+                // Отрисовываем каждую поставку в виде строки таблицы
+                supplies.forEach(sp => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${sp.id}</td>
+                        <td>${sp.productName}</td>
+                        <td>${sp.quantity}</td>
+                        <td>${sp.purchasePrice} ₽</td>
+                        <td>${sp.totalAmount} ₽</td>
+                        <td>${new Date(sp.date).toLocaleString('ru-RU')}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                // Отрисовываем кнопки пагинации
+                renderPagination(data.totalPages, data.totalCount);
+            } catch (error) {
+                console.error('Ошибка загрузки поставок:', error);
+            }
+        }
+
+        // Отрисовка кнопок пагинации (← Назад, 1, 2, ..., Вперёд →)
+        function renderPagination(totalPages, totalCount) {
+            const container = document.getElementById('pagination');
+            container.innerHTML = '';
+
+            // Если страниц одна или меньше — показываем только счётчик
+            if (totalPages <= 1) {
+                if (totalCount > 0) {
+                    container.innerHTML = `<span class="page-info">Всего поставок: ${totalCount}</span>`;
+                }
+                return;
+            }
+
+            // Кнопка "Назад"
+            const prevBtn = document.createElement('button');
+            prevBtn.textContent = '← Назад';
+            prevBtn.className = 'btn';
+            prevBtn.disabled = currentSuppliesPage === 1;
+            prevBtn.onclick = () => { if (currentSuppliesPage > 1) loadSupplies(currentSuppliesPage - 1); };
+            container.appendChild(prevBtn);
+
+            // Номера страниц (максимум 5 видимых кнопок, остальные — через троеточия)
+            const maxVisible = 5;
+            let start = Math.max(1, currentSuppliesPage - Math.floor(maxVisible / 2));
+            let end = Math.min(totalPages, start + maxVisible - 1);
+            if (end - start < maxVisible - 1) start = Math.max(1, end - maxVisible + 1);
+
+            // Кнопка первой страницы + троеточия, если нужно
+            if (start > 1) {
+                const firstBtn = document.createElement('button');
+                firstBtn.textContent = '1';
+                firstBtn.className = 'btn';
+                firstBtn.onclick = () => loadSupplies(1);
+                container.appendChild(firstBtn);
+                if (start > 2) {
+                    const dots = document.createElement('span');
+                    dots.textContent = '...';
+                    dots.className = 'page-info';
+                    container.appendChild(dots);
+                }
+            }
+
+            // Номера страниц в видимом диапазоне
+            for (let i = start; i <= end; i++) {
+                const btn = document.createElement('button');
+                btn.textContent = i;
+                btn.className = 'btn' + (i === currentSuppliesPage ? ' active' : '');
+                btn.onclick = () => loadSupplies(i);
+                container.appendChild(btn);
+            }
+
+            // Кнопка последней страницы + троеточия, если нужно
+            if (end < totalPages) {
+                if (end < totalPages - 1) {
+                    const dots = document.createElement('span');
+                    dots.textContent = '...';
+                    dots.className = 'page-info';
+                    container.appendChild(dots);
+                }
+                const lastBtn = document.createElement('button');
+                lastBtn.textContent = totalPages;
+                lastBtn.className = 'btn';
+                lastBtn.onclick = () => loadSupplies(totalPages);
+                container.appendChild(lastBtn);
+            }
+
+            // Кнопка "Вперёд"
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = 'Вперёд →';
+            nextBtn.className = 'btn';
+            nextBtn.disabled = currentSuppliesPage === totalPages;
+            nextBtn.onclick = () => { if (currentSuppliesPage < totalPages) loadSupplies(currentSuppliesPage + 1); };
+            container.appendChild(nextBtn);
+
+            // Информация о текущей странице и общем количестве
+            const info = document.createElement('span');
+            info.className = 'page-info';
+            info.textContent = `Стр. ${currentSuppliesPage} из ${totalPages} (всего: ${totalCount})`;
+            container.appendChild(info);
+        }
+
+        // Приёмка поставки (с указанием закупочной цены по накладной)
         async function addSupply() {
             const productId = document.getElementById('productId').value;
             const quantity = document.getElementById('quantity').value;
+            const purchasePrice = document.getElementById('purchasePrice').value;
             const resultBox = document.getElementById('supplyResult');
 
-            if (!productId || !quantity) {
-                resultBox.textContent = 'Выберите товар и укажите количество';
+            // Валидация: все три поля должны быть заполнены
+            if (!productId || !quantity || !purchasePrice) {
+                resultBox.textContent = 'Заполните товар, количество и закупочную цену';
                 resultBox.className = 'result-box error show';
                 return;
             }
 
             try {
-                const response = await fetch(`${API_URL}/add-supply?productId=${productId}&quantity=${quantity}`, {
+                // Отправляем POST-запрос с параметрами productId, quantity, purchasePrice
+                const response = await fetch(`${API_URL}/add-supply?productId=${productId}&quantity=${quantity}&purchasePrice=${purchasePrice}`, {
                     method: 'POST'
                 });
                 const text = await response.text();
+
                 if (response.ok) {
+                    // Успех: показываем сообщение, очищаем поля, обновляем список товаров и поставок
                     resultBox.textContent = text;
                     resultBox.className = 'result-box show';
                     document.getElementById('quantity').value = '';
+                    document.getElementById('purchasePrice').value = '';
                     loadProducts();
+                    currentSuppliesPage = 1;  // сброс на первую страницу
+                    loadSupplies(1);
                 } else {
+                    // Ошибка сервера (например, товар не найден или цена <= 0)
                     resultBox.textContent = text;
                     resultBox.className = 'result-box error show';
                 }
             } catch (error) {
+                // Сетевая ошибка
                 resultBox.textContent = 'Ошибка: ' + error.message;
                 resultBox.className = 'result-box error show';
             }
         }
 
-        loadProducts();
-
+        // Выход из системы: очищаем localStorage и переходим на страницу входа
         function logout() {
             localStorage.removeItem('user');
             window.location.href = '/login.html';
         }
+
+        // Загружаем товары в select и список поставок при открытии страницы
+        loadProducts();
+        loadSupplies(1);
     </script>
-    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
 </body>
 </html>

@@ -15,6 +15,8 @@
             background: #f4f5f7;
             color: #333;
             min-height: 100vh;
+            display: flex;
+            flex-direction: column;
         }
 
         .app-header {
@@ -84,11 +86,12 @@
             max-width: 1100px;
             margin: 0 auto;
             padding: 40px 30px;
+            flex: 1 0 auto;
         }
 
         .page-title {
             font-size: 26px;
-            margin-bottom: 6px;
+            margin-bottom: 24px;
         }
 
         .panel {
@@ -111,16 +114,17 @@
             margin-bottom: 14px;
         }
 
-            .form-row input {
+            .form-row input, .form-row select {
                 flex: 1;
                 min-width: 140px;
                 padding: 10px 12px;
                 border: 2px solid #e0e0e0;
                 border-radius: 8px;
                 font-size: 14px;
+                background: #fff;
             }
 
-                .form-row input:focus {
+                .form-row input:focus, .form-row select:focus {
                     outline: none;
                     border-color: #667eea;
                 }
@@ -148,6 +152,11 @@
 
             .btn.danger {
                 background: #e74c3c;
+            }
+
+            .btn.small {
+                padding: 6px 12px;
+                font-size: 12px;
             }
 
         .result-box {
@@ -211,6 +220,16 @@
                 color: #c0392b;
             }
 
+        .discrepancy-negative {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        .discrepancy-zero {
+            color: #27ae60;
+            font-weight: 600;
+        }
+
         .actions-cell {
             display: flex;
             gap: 6px;
@@ -221,25 +240,62 @@
                 font-size: 12px;
             }
 
+        .hint {
+            color: #888;
+            font-size: 13px;
+            margin-top: 8px;
+        }
 
-            body {
-                display: flex;
-                flex-direction: column;
-            }
+        .supply-info {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+            font-size: 13px;
+            color: #555;
+        }
 
-            .container {
-                flex: 1 0 auto;
-            }
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
 
-            .app-footer {
-                flex-shrink: 0;
-                background: #fff;
-                border-top: 1px solid #eee;
-                padding: 16px 30px;
-                text-align: center;
-                color: #999;
+            .pagination .btn {
+                padding: 8px 14px;
                 font-size: 13px;
             }
+
+                .pagination .btn.active {
+                    background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+                    box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+                }
+
+                .pagination .btn:disabled {
+                    opacity: 0.4;
+                    cursor: not-allowed;
+                    transform: none;
+                    box-shadow: none;
+                }
+
+        .page-info {
+            font-size: 13px;
+            color: #888;
+            margin: 0 10px;
+        }
+
+        .app-footer {
+            flex-shrink: 0;
+            background: #fff;
+            border-top: 1px solid #eee;
+            padding: 16px 30px;
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+        }
     </style>
 </head>
 <body>
@@ -256,12 +312,22 @@
         <h1 class="page-title">📄 Акты расхождений</h1>
 
         <div class="panel">
-            <h2>Создать новый акт</h2>
+            <h2>Создать акт по поставке</h2>
             <div class="form-row">
+                <select id="supplyId" onchange="loadSupplyDetails()">
+                    <option value="">Выберите поставку</option>
+                </select>
+            </div>
+            <div id="supplyDetails"></div>
+            <div class="form-row" id="actForm" style="display:none;">
                 <input type="text" id="actNumber" placeholder="Номер акта (например, АР-001)">
                 <input type="text" id="reason" placeholder="Причина расхождения">
+                <input type="number" id="productId" readonly style="background:#f5f5f5;">
+                <input type="number" id="expectedQty" readonly style="background:#f5f5f5;" placeholder="Ожидалось">
+                <input type="number" id="actualQty" placeholder="По факту">
                 <button class="btn" onclick="createAct()">Создать акт</button>
             </div>
+            <div class="hint">Акт создаётся по конкретной поставке. Выберите поставку, укажите фактическое количество — система рассчитает расхождение.</div>
             <div id="actResult" class="result-box"></div>
         </div>
 
@@ -271,23 +337,36 @@
                 <thead>
                     <tr>
                         <th>Номер</th>
+                        <th>Поставка</th>
+                        <th>Товар</th>
+                        <th>Ожидалось</th>
+                        <th>По факту</th>
+                        <th>Расхождение</th>
                         <th>Причина</th>
-                        <th>Дата создания</th>
+                        <th>Дата</th>
                         <th>Статус</th>
                         <th>Действия</th>
                     </tr>
                 </thead>
                 <tbody id="actsTableBody"></tbody>
             </table>
+            <div id="pagination" class="pagination"></div>
         </div>
     </div>
 
+    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
+
     <script>
+        // Базовый URL API-контроллера
         const API_URL = '/api/Store';
+
+        // Получаем данные авторизованного пользователя из localStorage
         const user = JSON.parse(localStorage.getItem('user'));
+
+        // Если пользователь не авторизован — редирект на страницу входа
         if (!user) window.location.href = '/login.html';
 
-        // Проверка доступа по роли
+        // Таблица доступа: какие роли могут открывать каждую страницу
         const allowedRoles = {
             'dashboard.html': ['Manager', 'WarehouseKeeper', 'Seller'],
             'stock.html': ['Manager', 'WarehouseKeeper'],
@@ -297,15 +376,19 @@
             'reports.html': ['Manager']
         };
 
+        // Определяем текущую страницу по URL
         const currentPage = window.location.pathname.split('/').pop() || 'dashboard.html';
+
+        // Проверка: есть ли роль пользователя в списке разрешённых для этой страницы
         if (!allowedRoles[currentPage].includes(user.role)) {
             alert('Доступ запрещён. У вас нет прав на эту страницу.');
             window.location.href = '/dashboard.html';
         }
 
-        // Меню по роли
+        // Формируем пункты меню в зависимости от роли пользователя
         let menuItems;
         if (user.role === 'Manager') {
+            // Менеджер видит все разделы
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
@@ -315,90 +398,121 @@
                 { url: '/reports.html', label: 'Отчёты' }
             ];
         } else if (user.role === 'WarehouseKeeper') {
+            // Кладовщик — только склад и поставки
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
                 { url: '/supplies.html', label: 'Поставки' }
             ];
         } else {
+            // Продавец — только продажи
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/sales.html', label: 'Продажи' }
             ];
         }
 
+        // Отрисовываем меню в навигационной панели (активный пункт — Акты)
         document.getElementById('nav-menu').innerHTML = menuItems
             .map(item => `<a href="${item.url}" class="${item.url === '/acts.html' ? 'active' : ''}">${item.label}</a>`)
             .join('');
 
+        // Переводим техническое название роли в читаемое и выводим ФИО пользователя
         const roleLabel = user.role === 'Manager' ? 'Менеджер'
             : user.role === 'WarehouseKeeper' ? 'Кладовщик'
                 : 'Продавец';
         document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
 
-        // Создание акта
-        async function createAct() {
-            const actNumber = document.getElementById('actNumber').value;
-            const reason = document.getElementById('reason').value;
-            const resultBox = document.getElementById('actResult');
+        // ===== ПАГИНАЦИЯ =====
+        let currentActsPage = 1;  // текущая страница списка актов
+        const pageSize = 20;      // количество записей на странице
 
-            if (!actNumber || !reason) {
-                resultBox.textContent = 'Заполните номер акта и причину';
-                resultBox.className = 'result-box error show';
+        // Загрузка списка поставок в выпадающий список формы создания акта
+        async function loadSuppliesForSelect() {
+            try {
+                // Берём до 1000 последних поставок — этого достаточно для select
+                const response = await fetch(`${API_URL}/get-supplies?page=1&pageSize=1000`);
+                const data = await response.json();
+                const supplies = data.items;  // сервер возвращает { items, totalCount, ... }
+                const select = document.getElementById('supplyId');
+
+                // Очищаем список и добавляем пункт-заглушку
+                select.innerHTML = '<option value="">Выберите поставку</option>';
+
+                // Заполняем выпадающий список: номер поставки, поставщик, дата
+                supplies.forEach(sp => {
+                    const option = document.createElement('option');
+                    option.value = sp.id;
+                    option.textContent = `#${sp.id} — ${sp.manufacturerName} (${new Date(sp.date).toLocaleDateString('ru-RU')})`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки поставок:', error);
+            }
+        }
+
+        // Загрузка деталей поставки при выборе в select (подставляет данные в форму)
+        async function loadSupplyDetails() {
+            const supplyId = document.getElementById('supplyId').value;
+            const detailsDiv = document.getElementById('supplyDetails');
+            const actForm = document.getElementById('actForm');
+
+            // Если поставка не выбрана — скрываем форму и детали
+            if (!supplyId) {
+                detailsDiv.innerHTML = '';
+                actForm.style.display = 'none';
                 return;
             }
 
             try {
-                const response = await fetch(`${API_URL}/create-discrepancy-act?actNumber=${encodeURIComponent(actNumber)}&reason=${encodeURIComponent(reason)}`, {
-                    method: 'POST'
-                });
-                const text = await response.text();
-                if (response.ok) {
-                    resultBox.textContent = text;
-                    resultBox.className = 'result-box show';
-                    document.getElementById('actNumber').value = '';
-                    document.getElementById('reason').value = '';
-                    loadActs();
-                } else {
-                    resultBox.textContent = text;
-                    resultBox.className = 'result-box error show';
-                }
+                // Получаем состав поставки с сервера
+                const response = await fetch(`${API_URL}/supply-details?supplyId=${supplyId}`);
+                const data = await response.json();
+
+                // Берём первую позицию поставки (для упрощения — одна позиция на акт)
+                const item = data.items[0];
+
+                // Показываем блок с информацией о поставке
+                detailsDiv.innerHTML = `
+                    <div class="supply-info">
+                        <b>Поставка #${data.supplyId}</b> от ${new Date(data.supplyDate).toLocaleString('ru-RU')}<br>
+                        Поставщик: ${data.manufacturerName}<br>
+                        Товар: <b>${item.productName}</b> (ID: ${item.productId})<br>
+                        Ожидалось по накладной: <b>${item.expectedQuantity} шт.</b> по ${item.unitPrice} ₽
+                    </div>
+                `;
+
+                // Подставляем данные в скрытые/readonly поля формы
+                document.getElementById('productId').value = item.productId;
+                document.getElementById('expectedQty').value = item.expectedQuantity;
+                document.getElementById('actualQty').value = item.expectedQuantity; // по умолчанию = ожидалось
+                actForm.style.display = 'flex';
             } catch (error) {
-                resultBox.textContent = 'Ошибка: ' + error.message;
-                resultBox.className = 'result-box error show';
+                console.error('Ошибка загрузки деталей поставки:', error);
             }
         }
 
-        // Изменение статуса акта
-        async function changeActStatus(actNumber, confirm) {
+        // Загрузка и отрисовка списка актов с серверной пагинацией
+        async function loadActs(page = 1) {
+            currentActsPage = page;
             try {
-                const response = await fetch(`${API_URL}/change-act-status?actNumber=${encodeURIComponent(actNumber)}&confirm=${confirm}`, {
-                    method: 'PUT'
-                });
-                if (response.ok) {
-                    loadActs();
-                } else {
-                    alert('Ошибка: ' + await response.text());
-                }
-            } catch (error) {
-                alert('Ошибка: ' + error.message);
-            }
-        }
-
-        // Загрузка актов
-        async function loadActs() {
-            try {
-                const response = await fetch(`${API_URL}/get-acts`);
-                const acts = await response.json();
+                const response = await fetch(`${API_URL}/get-acts?page=${page}&pageSize=${pageSize}`);
+                const data = await response.json();
                 const tbody = document.getElementById('actsTableBody');
                 tbody.innerHTML = '';
 
-                if (acts.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888;">Акты не найдены</td></tr>';
+                const acts = data.items;
+
+                // Если актов нет — показываем заглушку
+                if (!acts || acts.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#888;">Акты не найдены</td></tr>';
+                    renderPagination(0, 0);
                     return;
                 }
 
+                // Отрисовываем каждый акт в виде строки таблицы
                 acts.forEach(act => {
+                    // Определяем цвет бейджа статуса
                     let statusBadge;
                     if (act.isConfirmed === true) {
                         statusBadge = '<span class="badge confirmed">Подтверждён</span>';
@@ -408,31 +522,198 @@
                         statusBadge = '<span class="badge pending">Ожидает</span>';
                     }
 
+                    // Рассчитываем расхождение и его отображение
+                    const discrepancy = act.expectedQuantity - act.actualQuantity;
+                    const discrepancyClass = discrepancy < 0 ? 'discrepancy-negative' : (discrepancy === 0 ? 'discrepancy-zero' : '');
+                    const discrepancyText = discrepancy > 0 ? `-${discrepancy}` : (discrepancy < 0 ? `+${Math.abs(discrepancy)}` : '0');
+
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
                         <td><b>${act.actNumber}</b></td>
+                        <td>#${act.supplyId}</td>
+                        <td>${act.productName}</td>
+                        <td>${act.expectedQuantity}</td>
+                        <td>${act.actualQuantity}</td>
+                        <td class="${discrepancyClass}">${discrepancyText}</td>
                         <td>${act.reason}</td>
                         <td>${new Date(act.creationDate).toLocaleString('ru-RU')}</td>
                         <td>${statusBadge}</td>
                         <td class="actions-cell">
-                            <button class="btn success" onclick="changeActStatus('${act.actNumber}', true)">Подтвердить</button>
-                            <button class="btn danger" onclick="changeActStatus('${act.actNumber}', false)">Отклонить</button>
+                            <button class="btn success small" onclick="changeActStatus('${act.actNumber}', true)">✓</button>
+                            <button class="btn danger small" onclick="changeActStatus('${act.actNumber}', false)">✗</button>
                         </td>
                     `;
                     tbody.appendChild(tr);
                 });
+
+                // Отрисовываем кнопки пагинации
+                renderPagination(data.totalPages, data.totalCount);
             } catch (error) {
                 console.error('Ошибка загрузки актов:', error);
             }
         }
 
-        loadActs();
+        // Отрисовка кнопок пагинации (← Назад, 1, 2, ..., Вперёд →)
+        function renderPagination(totalPages, totalCount) {
+            const container = document.getElementById('pagination');
+            container.innerHTML = '';
 
+            // Если страниц одна или меньше — показываем только счётчик
+            if (totalPages <= 1) {
+                if (totalCount > 0) {
+                    container.innerHTML = `<span class="page-info">Всего актов: ${totalCount}</span>`;
+                }
+                return;
+            }
+
+            // Кнопка "Назад"
+            const prevBtn = document.createElement('button');
+            prevBtn.textContent = '← Назад';
+            prevBtn.className = 'btn';
+            prevBtn.disabled = currentActsPage === 1;
+            prevBtn.onclick = () => { if (currentActsPage > 1) loadActs(currentActsPage - 1); };
+            container.appendChild(prevBtn);
+
+            // Номера страниц (максимум 5 видимых кнопок, остальные — через троеточия)
+            const maxVisible = 5;
+            let start = Math.max(1, currentActsPage - Math.floor(maxVisible / 2));
+            let end = Math.min(totalPages, start + maxVisible - 1);
+            if (end - start < maxVisible - 1) start = Math.max(1, end - maxVisible + 1);
+
+            // Кнопка первой страницы + троеточия, если нужно
+            if (start > 1) {
+                const firstBtn = document.createElement('button');
+                firstBtn.textContent = '1';
+                firstBtn.className = 'btn';
+                firstBtn.onclick = () => loadActs(1);
+                container.appendChild(firstBtn);
+                if (start > 2) {
+                    const dots = document.createElement('span');
+                    dots.textContent = '...';
+                    dots.className = 'page-info';
+                    container.appendChild(dots);
+                }
+            }
+
+            // Номера страниц в видимом диапазоне
+            for (let i = start; i <= end; i++) {
+                const btn = document.createElement('button');
+                btn.textContent = i;
+                btn.className = 'btn' + (i === currentActsPage ? ' active' : '');
+                btn.onclick = () => loadActs(i);
+                container.appendChild(btn);
+            }
+
+            // Кнопка последней страницы + троеточия, если нужно
+            if (end < totalPages) {
+                if (end < totalPages - 1) {
+                    const dots = document.createElement('span');
+                    dots.textContent = '...';
+                    dots.className = 'page-info';
+                    container.appendChild(dots);
+                }
+                const lastBtn = document.createElement('button');
+                lastBtn.textContent = totalPages;
+                lastBtn.className = 'btn';
+                lastBtn.onclick = () => loadActs(totalPages);
+                container.appendChild(lastBtn);
+            }
+
+            // Кнопка "Вперёд"
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = 'Вперёд →';
+            nextBtn.className = 'btn';
+            nextBtn.disabled = currentActsPage === totalPages;
+            nextBtn.onclick = () => { if (currentActsPage < totalPages) loadActs(currentActsPage + 1); };
+            container.appendChild(nextBtn);
+
+            // Информация о текущей странице и общем количестве
+            const info = document.createElement('span');
+            info.className = 'page-info';
+            info.textContent = `Стр. ${currentActsPage} из ${totalPages} (всего: ${totalCount})`;
+            container.appendChild(info);
+        }
+
+        // Создание нового акта расхождения
+        async function createAct() {
+            const actNumber = document.getElementById('actNumber').value;
+            const reason = document.getElementById('reason').value;
+            const supplyId = document.getElementById('supplyId').value;
+            const productId = document.getElementById('productId').value;
+            const expectedQty = Number(document.getElementById('expectedQty').value);
+            const actualQty = Number(document.getElementById('actualQty').value);
+            const resultBox = document.getElementById('actResult');
+
+            // Валидация: все поля должны быть заполнены
+            if (!actNumber || !reason || !supplyId || !productId) {
+                resultBox.textContent = 'Заполните все поля';
+                resultBox.className = 'result-box error show';
+                return;
+            }
+
+            // Проверка: акт создаётся только при реальном расхождении
+            if (expectedQty === actualQty) {
+                resultBox.textContent = 'Расхождения нет — акт создавать не требуется';
+                resultBox.className = 'result-box error show';
+                return;
+            }
+
+            try {
+                // Отправляем POST-запрос на создание акта
+                const response = await fetch(
+                    `${API_URL}/create-discrepancy-act?actNumber=${encodeURIComponent(actNumber)}&reason=${encodeURIComponent(reason)}&supplyId=${supplyId}&productId=${productId}&expectedQuantity=${expectedQty}&actualQuantity=${actualQty}`,
+                    { method: 'POST' }
+                );
+                const text = await response.text();
+
+                if (response.ok) {
+                    // Успех: показываем сообщение, очищаем форму, перезагружаем список
+                    resultBox.textContent = text;
+                    resultBox.className = 'result-box show';
+                    document.getElementById('actNumber').value = '';
+                    document.getElementById('reason').value = '';
+                    currentActsPage = 1;  // сброс на первую страницу
+                    loadActs(1);
+                } else {
+                    // Ошибка сервера
+                    resultBox.textContent = text;
+                    resultBox.className = 'result-box error show';
+                }
+            } catch (error) {
+                // Сетевая ошибка
+                resultBox.textContent = 'Ошибка: ' + error.message;
+                resultBox.className = 'result-box error show';
+            }
+        }
+
+        // Изменение статуса акта (подтверждение или отклонение)
+        async function changeActStatus(actNumber, confirm) {
+            try {
+                // Отправляем PUT-запрос с номером акта и решением менеджера
+                const response = await fetch(`${API_URL}/change-act-status?actNumber=${encodeURIComponent(actNumber)}&confirm=${confirm}`, {
+                    method: 'PUT'
+                });
+                if (response.ok) {
+                    // Перезагружаем список актов на первую страницу
+                    currentActsPage = 1;
+                    loadActs(1);
+                } else {
+                    alert('Ошибка: ' + await response.text());
+                }
+            } catch (error) {
+                alert('Ошибка: ' + error.message);
+            }
+        }
+
+        // Выход из системы: очищаем localStorage и переходим на страницу входа
         function logout() {
             localStorage.removeItem('user');
             window.location.href = '/login.html';
         }
+
+        // Загружаем поставки в select и список актов при открытии страницы
+        loadSuppliesForSelect();
+        loadActs(1);
     </script>
-    <footer class="app-footer">© 2026 🏪 Магазин продуктов</footer>
 </body>
 </html>

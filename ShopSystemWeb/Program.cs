@@ -35,12 +35,18 @@ using (var scope = app.Services.CreateScope())
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     context.Database.EnsureCreated();
 
-    if (!context.Products.Any())
+    // Сначала добавляем производителей (нужны их ID для товаров)
+    if (!context.Manufacturers.Any())
     {
-        context.Products.Add(new Product("Молоко", 80m, 50));
-        context.Products.Add(new Product("Хлеб", 40m, 30));
-        context.Manufacturers.Add(new Manufacturer("Молокозавод №1", "1234567890"));
-        context.Manufacturers.Add(new Manufacturer("Хлебозавод", "0987654321"));
+        var molokoZavod = new Manufacturer("Молокозавод №1", "1234567890");
+        var khlebZavod = new Manufacturer("Хлебозавод", "0987654321");
+        context.Manufacturers.Add(molokoZavod);
+        context.Manufacturers.Add(khlebZavod);
+        context.SaveChanges();
+
+        // Теперь добавляем товары, ссылаясь на сохранённых производителей
+        context.Products.Add(new Product("Молоко", 80m, 50, molokoZavod.Id));
+        context.Products.Add(new Product("Хлеб", 40m, 30, khlebZavod.Id));
         context.SaveChanges();
     }
 

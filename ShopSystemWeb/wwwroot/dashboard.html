@@ -180,13 +180,17 @@
     </div>
 
     <script>
+        // Получаем данные авторизованного пользователя из localStorage
         const user = JSON.parse(localStorage.getItem('user'));
+
+        // Если пользователь не авторизован — редирект на страницу входа
         if (!user) window.location.href = '/login.html';
 
         // Определяем меню и карточки по роли
         let menuItems, cards;
 
         if (user.role === 'Manager') {
+            // Менеджер видит все разделы в меню
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
@@ -195,6 +199,7 @@
                 { url: '/acts.html', label: 'Акты' },
                 { url: '/reports.html', label: 'Отчёты' }
             ];
+            // Менеджер видит все карточки быстрого доступа
             cards = [
                 { url: '/stock.html', icon: '📦', title: 'Склад', desc: 'Управление товарами и остатками' },
                 { url: '/sales.html', icon: '🛒', title: 'Продажи', desc: 'Оформить продажу товара' },
@@ -203,6 +208,7 @@
                 { url: '/reports.html', icon: '📊', title: 'Отчёты', desc: 'Выручка и экспорт отчётов' }
             ];
         } else if (user.role === 'WarehouseKeeper') {
+            // Кладовщик — только склад и поставки
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/stock.html', label: 'Склад' },
@@ -213,6 +219,7 @@
                 { url: '/supplies.html', icon: '🚚', title: 'Поставки', desc: 'Приёмка товара от поставщика' }
             ];
         } else {
+            // Продавец — только продажи
             menuItems = [
                 { url: '/dashboard.html', label: 'Главная' },
                 { url: '/sales.html', label: 'Продажи' }
@@ -222,29 +229,32 @@
             ];
         }
 
-        // Рисуем меню
+        // Отрисовываем меню в навигационной панели (активный пункт — Главная)
         document.getElementById('nav-menu').innerHTML = menuItems
             .map(item => `<a href="${item.url}" class="${item.url === '/dashboard.html' ? 'active' : ''}">${item.label}</a>`)
             .join('');
 
-        // Подпись роли
+        // Переводим техническое название роли в читаемое и выводим ФИО пользователя
         const roleLabel = user.role === 'Manager' ? 'Менеджер'
             : user.role === 'WarehouseKeeper' ? 'Кладовщик'
                 : 'Продавец';
         document.getElementById('user-info').innerHTML = `${user.fullName} <b>(${roleLabel})</b>`;
 
-        // Приветствие
+        // Приветствие по имени пользователя
         document.getElementById('greeting').textContent = `Здравствуйте, ${user.fullName}!`;
+
+        // Подзаголовок — описание возможностей в зависимости от роли
         document.getElementById('greeting-sub').textContent =
             user.role === 'Manager' ? 'Полный доступ ко всем функциям системы'
                 : user.role === 'WarehouseKeeper' ? 'Управление складом и приёмка поставок'
                     : 'Ваша роль: оформление продаж';
 
-        // Карточки
+        // Отрисовываем карточки быстрого доступа на главной странице
         document.getElementById('cards').innerHTML = cards
             .map(c => `<a class="card" href="${c.url}"><div class="card-icon">${c.icon}</div><h3>${c.title}</h3><p>${c.desc}</p></a>`)
             .join('');
 
+        // Выход из системы: очищаем localStorage и переходим на страницу входа
         function logout() {
             localStorage.removeItem('user');
             window.location.href = '/login.html';
