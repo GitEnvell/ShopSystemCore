@@ -254,9 +254,12 @@
                 </select>
                 <input type="number" id="quantity" placeholder="Количество" min="1">
                 <input type="number" id="purchasePrice" placeholder="Закупочная цена" min="0" step="0.01">
+                <select id="manufacturerId">
+                    <option value="">Выберите производителя</option>
+                </select>
                 <button class="btn" onclick="addSupply()">Принять поставку</button>
             </div>
-            <div class="hint">Закупочная цена указывается по накладной поставщика.</div>
+            <div class="hint">Закупочная цена и производитель указываются по накладной поставщика. Один товар может поставляться разными заводами.</div>
             <div id="supplyResult" class="result-box"></div>
         </div>
 
@@ -267,6 +270,7 @@
                     <tr>
                         <th>ID</th>
                         <th>Товар</th>
+                        <th>Производитель</th>  
                         <th>Количество</th>
                         <th>Зак. цена</th>
                         <th>Сумма</th>
@@ -374,6 +378,29 @@
             }
         }
 
+        // Новая функция: загрузка производителей в select формы приёмки
+        // Нужна, чтобы кладовщик мог выбрать, от какого завода приехал товар
+        async function loadManufacturers() {
+            try {
+                const response = await fetch(`${API_URL}/manufacturers`);
+                const manufacturers = await response.json();
+                const select = document.getElementById('manufacturerId');
+
+                // Очищаем список и добавляем пункт-заглушку
+                select.innerHTML = '<option value="">Выберите производителя</option>';
+
+                // Заполняем выпадающий список названиями производителей
+                manufacturers.forEach(m => {
+                    const option = document.createElement('option');
+                    option.value = m.id;
+                    option.textContent = m.name;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Ошибка загрузки производителей:', error);
+            }
+        }
+
         // Загрузка и отрисовка списка поставок с серверной пагинацией
         async function loadSupplies(page = 1) {
             currentSuppliesPage = page;
@@ -386,9 +413,9 @@
 
                 const supplies = data.items;
 
-                // Если поставок нет — показываем заглушку
+                // Если поставок нет — показываем заглушку (colspan увеличен до 7 из-за новой колонки)
                 if (!supplies || supplies.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#888;">Поставки не найдены</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#888;">Поставки не найдены</td></tr>';
                     renderPagination(0, 0);
                     return;
                 }
@@ -397,13 +424,14 @@
                 supplies.forEach(sp => {
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td>${sp.id}</td>
-                        <td>${sp.productName}</td>
-                        <td>${sp.quantity}</td>
-                        <td>${sp.purchasePrice} ₽</td>
-                        <td>${sp.totalAmount} ₽</td>
-                        <td>${new Date(sp.date).toLocaleString('ru-RU')}</td>
-                    `;
+                            <td>${sp.id}</td>
+                            <td>${sp.productName}</td>
+                            <td>${sp.manufacturerName}</td>  <!-- Новая колонка: производитель поставки -->
+                            <td>${sp.quantity}</td>
+                            <td>${sp.purchasePrice} ₽</td>
+                            <td>${sp.totalAmount} ₽</td>
+                            <td>${new Date(sp.date).toLocaleString('ru-RU')}</td>
+                        `;
                     tbody.appendChild(tr);
                 });
 
@@ -495,38 +523,40 @@
             container.appendChild(info);
         }
 
-        // Приёмка поставки (с указанием закупочной цены по накладной)
+        // Приёмка поставки (с указанием закупочной цены и производителя по накладной)
         async function addSupply() {
             const productId = document.getElementById('productId').value;
             const quantity = document.getElementById('quantity').value;
             const purchasePrice = document.getElementById('purchasePrice').value;
+            const manufacturerId = document.getElementById('manufacturerId').value;  // Новое поле
             const resultBox = document.getElementById('supplyResult');
 
-            // Валидация: все три поля должны быть заполнены
-            if (!productId || !quantity || !purchasePrice) {
-                resultBox.textContent = 'Заполните товар, количество и закупочную цену';
+            // Валидация: все четыре поля должны быть заполнены
+            if (!productId || !quantity || !purchasePrice || !manufacturerId) {
+                resultBox.textContent = 'Заполните товар, количество, цену и производителя';
                 resultBox.className = 'result-box error show';
                 return;
             }
 
             try {
-                // Отправляем POST-запрос с параметрами productId, quantity, purchasePrice
-                const response = await fetch(`${API_URL}/add-supply?productId=${productId}&quantity=${quantity}&purchasePrice=${purchasePrice}`, {
+                // Отправляем POST-запрос с параметрами productId, quantity, purchasePrice, manufacturerId
+                const response = await fetch(`${API_URL}/add-supply?productId=${productId}&quantity=${quantity}&purchasePrice=${purchasePrice}&manufacturerId=${manufacturerId}`, {
                     method: 'POST'
                 });
                 const text = await response.text();
 
                 if (response.ok) {
-                    // Успех: показываем сообщение, очищаем поля, обновляем список товаров и поставок
+                    // Успех: показываем сообщение, очищаем поля, обновляем списки
                     resultBox.textContent = text;
                     resultBox.className = 'result-box show';
                     document.getElementById('quantity').value = '';
                     document.getElementById('purchasePrice').value = '';
+                    document.getElementById('manufacturerId').value = '';  // Очищаем выбор производителя
                     loadProducts();
                     currentSuppliesPage = 1;  // сброс на первую страницу
                     loadSupplies(1);
                 } else {
-                    // Ошибка сервера (например, товар не найден или цена <= 0)
+                    // Ошибка сервера (например, товар не найден, цена <= 0 или производитель не найден)
                     resultBox.textContent = text;
                     resultBox.className = 'result-box error show';
                 }
@@ -543,8 +573,9 @@
             window.location.href = '/login.html';
         }
 
-        // Загружаем товары в select и список поставок при открытии страницы
+        // Загружаем товары, производителей и список поставок при открытии страницы
         loadProducts();
+        loadManufacturers();  // Новая загрузка: справочник производителей для select
         loadSupplies(1);
     </script>
 </body>

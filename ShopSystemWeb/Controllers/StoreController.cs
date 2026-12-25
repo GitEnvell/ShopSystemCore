@@ -205,21 +205,24 @@ namespace ShopSystemWeb.Controllers
 
         // 8. Оформить приход товара (поставку)
         // Закупочная цена вводится пользователем по накладной, а не вычисляется из розничной
+        // Производитель выбирается кладовщиком из справочника — один товар может поставляться разными заводами
         [HttpPost("add-supply")]
         public IActionResult AddSupply(
             [FromQuery] int productId,
             [FromQuery] int quantity,
-            [FromQuery] decimal purchasePrice)
+            [FromQuery] decimal purchasePrice,
+            [FromQuery] int manufacturerId)   
         {
             var product = _context.Products.Find(productId);
             if (product == null)
                 return NotFound("Товар не найден");
 
-            // Поставщик = производитель товара (логичная связь через ManufacturerId)
-            // Раньше брался "первый попавшийся" производитель — это было ошибкой предметной области
-            var manufacturer = _context.Manufacturers.Find(product.ManufacturerId);
+            // Используем выбранного кладовщиком производителя, а не product.ManufacturerId
+            // Раньше производитель брался из товара — это было ошибкой предметной области,
+            // потому что один и тот же товар может поставляться разными заводами
+            var manufacturer = _context.Manufacturers.Find(manufacturerId);
             if (manufacturer == null)
-                return BadRequest("У товара не указан производитель");
+                return BadRequest("Производитель не найден");
 
             // Валидация: закупочная цена должна быть положительной
             if (purchasePrice <= 0)
@@ -228,6 +231,7 @@ namespace ShopSystemWeb.Controllers
             try
             {
                 // Создаём поставку и позицию поставки с РЕАЛЬНОЙ закупочной ценой
+                // Поставка фиксирует конкретного производителя — это важно для актов расхождений
                 var supply = new Supply(manufacturer.Id, manufacturer.Name);
                 var supplyItem = new SupplyItem(productId, quantity, purchasePrice);
                 supply.AddItem(supplyItem);
@@ -239,7 +243,7 @@ namespace ShopSystemWeb.Controllers
                 _context.Supplies.Add(supply);
                 _context.SaveChanges();
 
-                return Ok($"Поставка принята! '{product.Name}' +{quantity} шт. по {purchasePrice} ₽. Новый остаток: {product.StockQuantity} шт.");
+                return Ok($"Поставка принята! Поставщик: {manufacturer.Name}. '{product.Name}' +{quantity} шт. по {purchasePrice} ₽. Новый остаток: {product.StockQuantity} шт.");
             }
             catch (Exception ex)
             {
